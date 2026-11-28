@@ -17,7 +17,8 @@ struct InkRainEasterEgg: View {
     @State private var isFinishing = false
 
     /// Fixed alphabet — never decrypted content.
-    static let glyphs: [Character] = Array("DayruleINK01¶§æøå·•")
+    /// `nonisolated` so unit tests can read it off the main actor.
+    nonisolated static let glyphs: [Character] = Array("DayruleINK01¶§æøå·•")
 
     private static let rainDuration: Duration = .seconds(10)
     private static let reduceMotionDuration: Duration = .seconds(1)
