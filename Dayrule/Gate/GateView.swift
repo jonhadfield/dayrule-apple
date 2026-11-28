@@ -22,7 +22,8 @@ struct GateView: View {
     #endif
     @FocusState private var focus: Field?
     @AccessibilityFocusState private var titleFocused: Bool
-    /// Matrix-ish ink rain Easter egg (triple-tap locked lock). Once per Gate session.
+    /// Matrix-ish ink rain Easter egg (triple-tap locked lock). Once per locked visit;
+    /// re-arms the next time the vault locks after unlock.
     @State private var showInkRain = false
     @State private var inkRainConsumed = false
 
@@ -102,7 +103,11 @@ struct GateView: View {
             #endif
             await model.tryDeviceUnlock()
         }
-        .onChange(of: screen) { _, next in
+        .onChange(of: screen) { previous, next in
+            if previous == .unlocked, next == .signIn {
+                inkRainConsumed = false
+                showInkRain = false
+            }
             focus = nil
             guard next != .restoring, next != .unlocked else { return }
             // Let the screen transition land before moving VoiceOver to the new title.

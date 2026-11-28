@@ -19,7 +19,7 @@ struct InkRainEasterEgg: View {
     /// Fixed alphabet — never decrypted content.
     static let glyphs: [Character] = Array("DayruleINK01¶§æøå·•")
 
-    private static let rainDuration: Duration = .seconds(5)
+    private static let rainDuration: Duration = .seconds(10)
     private static let reduceMotionDuration: Duration = .seconds(1)
 
     var body: some View {
