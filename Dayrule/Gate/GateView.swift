@@ -22,6 +22,10 @@ struct GateView: View {
     #endif
     @FocusState private var focus: Field?
     @AccessibilityFocusState private var titleFocused: Bool
+    /// Matrix-ish ink rain Easter egg (triple-tap locked lock). Once per locked visit;
+    /// re-arms the next time the vault locks after unlock.
+    @State private var showInkRain = false
+    @State private var inkRainConsumed = false
 
     private enum Field: Hashable {
         case api, email, password
@@ -99,7 +103,11 @@ struct GateView: View {
             #endif
             await model.tryDeviceUnlock()
         }
-        .onChange(of: screen) { _, next in
+        .onChange(of: screen) { previous, next in
+            if previous == .unlocked, next == .signIn {
+                inkRainConsumed = false
+                showInkRain = false
+            }
             focus = nil
             guard next != .restoring, next != .unlocked else { return }
             // Let the screen transition land before moving VoiceOver to the new title.
@@ -116,6 +124,15 @@ struct GateView: View {
         .sheet(isPresented: $model.showHelp) {
             HelpView()
         }
+        .overlay {
+            if showInkRain {
+                InkRainEasterEgg {
+                    showInkRain = false
+                }
+                .transition(.opacity)
+            }
+        }
+        .dayruleAnimation(Motion.fade, value: showInkRain)
     }
 
     private func clearSensitiveGateFields() {
@@ -141,6 +158,21 @@ struct GateView: View {
         let canSignIn = !password.isEmpty && !email.isEmpty && !busy
         GateScaffold(alignment: .center) { proxy in
             form(alignment: .center, proxy: proxy) {
+                // Easter egg: triple-tap the lock while the vault is locked.
+                Image(systemName: "lock.fill")
+                    .font(.title2)
+                    .foregroundStyle(colors.textSecondary)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+                    .onTapGesture(count: 3) {
+                        guard !inkRainConsumed, !showInkRain else { return }
+                        inkRainConsumed = true
+                        showInkRain = true
+                    }
+                    .padding(.bottom, Tokens.Space.xs)
+                    .accessibilityIdentifier("gate.lockedLock")
+                    .accessibilityHidden(true)
+
                 header(
                     "Dayrule",
                     intro: "Sign in to open your lists.",
