@@ -13,11 +13,14 @@ struct InkRainEasterEgg: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var showCaption = false
-    @State private var rainOpacity: Double = 1
+    @State private var overlayOpacity: Double = 1
+    @State private var isFinishing = false
 
     /// Fixed alphabet — never decrypted content.
     static let glyphs: [Character] = Array("DayruleINK01¶§æøå·•")
+
+    private static let rainDuration: Duration = .seconds(5)
+    private static let reduceMotionDuration: Duration = .seconds(1)
 
     var body: some View {
         let colors = DayruleColors.resolve(
@@ -27,29 +30,23 @@ struct InkRainEasterEgg: View {
         )
         ZStack {
             colors.bg.opacity(0.94).ignoresSafeArea()
-            if reduceMotion {
-                caption(colors: colors)
-            } else {
+            if !reduceMotion {
                 InkRainField(colors: colors)
-                    .opacity(rainOpacity)
-                if showCaption {
-                    caption(colors: colors)
-                        .transition(.opacity)
-                }
             }
         }
+        .opacity(overlayOpacity)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            Task { await finish() }
+        }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("There is no cloud copy of your titles.")
+        .accessibilityLabel("Ink rain")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint("Dismisses")
+        .accessibilityAction(.default) {
+            Task { await finish() }
+        }
         .task { await runSequence() }
-    }
-
-    private func caption(colors: DayruleColors) -> some View {
-        Text("There is no cloud copy of your titles.")
-            .font(DayruleType.sheetTitle)
-            .tracking(DayruleType.titleTracking)
-            .foregroundStyle(colors.text)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, Tokens.Space.xl)
     }
 
     @MainActor
@@ -59,18 +56,18 @@ struct InkRainEasterEgg: View {
             UIImpactFeedbackGenerator(style: .soft).impactOccurred()
         }
         #endif
-        if reduceMotion {
-            showCaption = true
-            try? await Task.sleep(for: .seconds(2))
-            onFinished()
-            return
-        }
-        try? await Task.sleep(for: .milliseconds(1500))
+        try? await Task.sleep(for: reduceMotion ? Self.reduceMotionDuration : Self.rainDuration)
+        await finish()
+    }
+
+    @MainActor
+    private func finish() async {
+        guard !isFinishing else { return }
+        isFinishing = true
         withAnimation(Motion.fade) {
-            showCaption = true
-            rainOpacity = 0.25
+            overlayOpacity = 0
         }
-        try? await Task.sleep(for: .seconds(2))
+        try? await Task.sleep(for: Motion.fadeDuration)
         onFinished()
     }
 }
