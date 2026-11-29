@@ -83,6 +83,11 @@ private struct DayruleReadingMarginKey: EnvironmentKey {
     static let defaultValue: CGFloat = 0
 }
 
+private struct DayruleTextSizeBumpKey: EnvironmentKey {
+    /// iOS Settings text size; Mac stays on the shipped baseline (0).
+    static let defaultValue: CGFloat = 0
+}
+
 extension EnvironmentValues {
     /// 15pt row type + 36pt row min-height (web desktop / Mac).
     var dayruleDenseLayout: Bool {
@@ -96,27 +101,41 @@ extension EnvironmentValues {
         get { self[DayruleReadingMarginKey.self] }
         set { self[DayruleReadingMarginKey.self] = newValue }
     }
+
+    /// Extra points on fixed list type (iOS Small/Medium/Large). 0 on Mac.
+    var dayruleTextSizeBump: CGFloat {
+        get { self[DayruleTextSizeBumpKey.self] }
+        set { self[DayruleTextSizeBumpKey.self] = newValue }
+    }
 }
 
-/// Type roles (PLAN §6.2). List row/link titles use 16pt except at
-/// accessibility Dynamic Type sizes, which use scalable body. Fixed-size roles
-/// also honour system Bold Text via `legibilityWeight` in the view modifiers.
+/// Type roles (PLAN §6.2). List row/link titles use 16pt (+ iOS text-size bump)
+/// except at accessibility Dynamic Type sizes, which use scalable body.
+/// Fixed-size roles also honour system Bold Text via `legibilityWeight` in the
+/// view modifiers.
 ///
 /// Glyphs inside meta text (bell, repeat, notes) use the same font as the text
 /// plus `.imageScale(.small)`, never a fixed point size.
 enum DayruleType {
+    /// Shipped baseline for list titles (iOS Small / Mac).
+    static let rowTitleBase: CGFloat = 16
+    /// Shipped baseline for chips / meta (iOS Small / Mac).
+    static let metaBase: CGFloat = 14
+    /// Dense body baseline (Mac / iPad regular).
+    static let denseBodyBase: CGFloat = 15
+
     static var brand: Font { DayruleFont.brand() }
     static var pageTitle: Font { DayruleFont.listTitle() }
     static var sheetTitle: Font { DayruleFont.serif(.title3) }
     static var sectionSerif: Font { DayruleFont.serif(.headline) }
 
     static let sectionHeader: Font = .footnote.weight(.semibold)
-    /// Prefer `View.dayruleRowTitle()`. Static default is the list item size.
-    static let rowTitle: Font = .system(size: 16)
-    static let link: Font = .system(size: 16)
-    /// Chip / subtitle / overdue (“1d overdue”) — 14pt (was footnote ≈13).
-    /// Prefer `View.dayruleMeta()` so Bold Text is applied.
-    static let meta: Font = .system(size: 14)
+    /// Prefer `View.dayruleRowTitle()`. Static default is the Small / Mac size.
+    static let rowTitle: Font = .system(size: rowTitleBase)
+    static let link: Font = .system(size: rowTitleBase)
+    /// Chip / subtitle / overdue (“1d overdue”) — 14pt at Small.
+    /// Prefer `View.dayruleMeta()` so Bold Text and text-size bump apply.
+    static let meta: Font = .system(size: metaBase)
     static let helper: Font = .footnote
     static let error: Font = .footnote
     static let button: Font = .headline
@@ -126,22 +145,29 @@ enum DayruleType {
     /// Tightened tracking for brand and page titles.
     static let titleTracking: CGFloat = -0.5
 
-    /// List item titles: 16pt for default sizes (phone + dense); body when the
-    /// system accessibility text size is on. `dense` is kept for call-site
-    /// clarity; both layouts share the same list size now.
-    static func rowTitle(dense: Bool, accessibilitySize: Bool = false) -> Font {
+    /// List item titles: 16pt + bump for default sizes; body when the system
+    /// accessibility text size is on. `dense` is kept for call-site clarity.
+    static func rowTitle(
+        dense: Bool,
+        accessibilitySize: Bool = false,
+        bump: CGFloat = 0
+    ) -> Font {
         _ = dense
         if accessibilitySize { return Font.body }
-        return Font.system(size: 16)
+        return Font.system(size: rowTitleBase + bump)
     }
 
-    static func link(dense: Bool, accessibilitySize: Bool = false) -> Font {
-        rowTitle(dense: dense, accessibilitySize: accessibilitySize)
+    static func link(
+        dense: Bool,
+        accessibilitySize: Bool = false,
+        bump: CGFloat = 0
+    ) -> Font {
+        rowTitle(dense: dense, accessibilitySize: accessibilitySize, bump: bump)
     }
 
     /// Meta / chip size; `bold` mirrors system Bold Text.
-    static func meta(bold: Bool = false) -> Font {
-        Font.system(size: 14).weight(bold ? .bold : .regular)
+    static func meta(bold: Bool = false, bump: CGFloat = 0) -> Font {
+        Font.system(size: metaBase + bump).weight(bold ? .bold : .regular)
     }
 
     /// Resolved weight when the caller passes an optional role weight and Bold Text is on.
@@ -153,6 +179,7 @@ enum DayruleType {
 
 private struct DayruleRowTitleModifier: ViewModifier {
     @Environment(\.dayruleDenseLayout) private var dense
+    @Environment(\.dayruleTextSizeBump) private var textBump
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.legibilityWeight) private var legibilityWeight
     var weight: Font.Weight?
@@ -160,7 +187,8 @@ private struct DayruleRowTitleModifier: ViewModifier {
     func body(content: Content) -> some View {
         let base = DayruleType.rowTitle(
             dense: dense,
-            accessibilitySize: dynamicTypeSize.isAccessibilitySize
+            accessibilitySize: dynamicTypeSize.isAccessibilitySize,
+            bump: textBump
         )
         let resolved = DayruleType.resolvedWeight(
             weight,
@@ -172,13 +200,15 @@ private struct DayruleRowTitleModifier: ViewModifier {
 
 private struct DayruleLinkModifier: ViewModifier {
     @Environment(\.dayruleDenseLayout) private var dense
+    @Environment(\.dayruleTextSizeBump) private var textBump
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.legibilityWeight) private var legibilityWeight
 
     func body(content: Content) -> some View {
         let base = DayruleType.link(
             dense: dense,
-            accessibilitySize: dynamicTypeSize.isAccessibilitySize
+            accessibilitySize: dynamicTypeSize.isAccessibilitySize,
+            bump: textBump
         )
         content.font(
             legibilityWeight == .bold ? base.weight(.bold) : base
@@ -187,16 +217,17 @@ private struct DayruleLinkModifier: ViewModifier {
 }
 
 private struct DayruleMetaModifier: ViewModifier {
+    @Environment(\.dayruleTextSizeBump) private var textBump
     @Environment(\.legibilityWeight) private var legibilityWeight
     var weight: Font.Weight?
 
     func body(content: Content) -> some View {
         if legibilityWeight == .bold {
-            content.font(DayruleType.meta(bold: true))
+            content.font(DayruleType.meta(bold: true, bump: textBump))
         } else if let weight {
-            content.font(Font.system(size: 14).weight(weight))
+            content.font(Font.system(size: DayruleType.metaBase + textBump).weight(weight))
         } else {
-            content.font(DayruleType.meta(bold: false))
+            content.font(DayruleType.meta(bold: false, bump: textBump))
         }
     }
 }
@@ -223,12 +254,13 @@ extension View {
 /// Honours system Bold Text when pinning the dense size.
 struct DayruleDenseBodyFont: ViewModifier {
     var dense: Bool
+    @Environment(\.dayruleTextSizeBump) private var textBump
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.legibilityWeight) private var legibilityWeight
 
     func body(content: Content) -> some View {
         if dense, !dynamicTypeSize.isAccessibilitySize {
-            let font = Font.system(size: 15)
+            let font = Font.system(size: DayruleType.denseBodyBase + textBump)
                 .weight(legibilityWeight == .bold ? .bold : .regular)
             content.environment(\.font, font)
         } else {

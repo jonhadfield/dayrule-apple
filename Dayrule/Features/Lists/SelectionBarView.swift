@@ -19,7 +19,7 @@ struct SelectionBarView: View {
         HStack(spacing: Tokens.Space.xs) {
             barButton("Cancel selection", systemImage: "xmark", colors: colors, action: onCancel)
             Text(count == 0 ? "Tap to-dos" : "\(count) selected")
-                .font(DayruleType.meta)
+                .dayruleMeta()
                 .foregroundStyle(colors.bg)
                 .frame(maxWidth: .infinity)
                 .accessibilityAddTraits(.updatesFrequently)

@@ -19,6 +19,9 @@ struct DayruleApp: App {
     @State private var macSystemAppearanceTick = 0
     #endif
     @AppStorage("dayrule.appearance") private var appearanceRaw = AppearancePreference.system.rawValue
+    #if os(iOS)
+    @AppStorage(DeviceTextSizePrefs.key) private var textSizeRaw = TextSizePreference.default.rawValue
+    #endif
 
     init() {
         Primitives.ready()
@@ -27,6 +30,12 @@ struct DayruleApp: App {
         DayruleNavAppearance.configure()
         #endif
     }
+
+    #if os(iOS)
+    private var textSizeBump: CGFloat {
+        (TextSizePreference(rawValue: textSizeRaw) ?? .default).pointBump
+    }
+    #endif
 
     private var appearancePreference: AppearancePreference {
         AppearancePreference(rawValue: appearanceRaw) ?? .system
@@ -67,7 +76,8 @@ struct DayruleApp: App {
                 model: model,
                 preferredScheme: preferredScheme,
                 appearancePreference: appearancePreference,
-                appearanceRaw: $appearanceRaw
+                appearanceRaw: $appearanceRaw,
+                textSizeBump: textSizeBump
             )
             #endif
         }
@@ -193,6 +203,9 @@ private struct DayruleWindowRoot: View {
     var preferredScheme: ColorScheme?
     var appearancePreference: AppearancePreference
     @Binding var appearanceRaw: String
+    #if os(iOS)
+    var textSizeBump: CGFloat
+    #endif
     #if os(macOS)
     @Binding var macAppActive: Bool
     @Binding var macSystemAppearanceTick: Int
@@ -212,6 +225,7 @@ private struct DayruleWindowRoot: View {
             }
         }
         #if os(iOS)
+        .environment(\.dayruleTextSizeBump, textSizeBump)
         .sensoryFeedback(.impact(weight: .light), trigger: model.haptics.add)
         .sensoryFeedback(.impact(weight: .medium), trigger: model.haptics.trash)
         .sensoryFeedback(.success, trigger: model.haptics.unlock)

@@ -29,6 +29,9 @@ struct SettingsView: View {
     /// `entitiesEpoch` bump (held while Settings is open — decision 59).
     @State private var doneMode: DoneMode = .immediately
     @AppStorage("dayrule.appearance") private var appearanceRaw = AppearancePreference.system.rawValue
+    #if os(iOS)
+    @AppStorage(DeviceTextSizePrefs.key) private var textSizeRaw = TextSizePreference.default.rawValue
+    #endif
 
     private enum UnlockMethod: Equatable {
         case biometric, passkey
@@ -45,6 +48,15 @@ struct SettingsView: View {
             set: { appearanceRaw = $0.rawValue }
         )
     }
+
+    #if os(iOS)
+    private var textSizeBinding: Binding<TextSizePreference> {
+        Binding(
+            get: { TextSizePreference(rawValue: textSizeRaw) ?? .default },
+            set: { textSizeRaw = $0.rawValue }
+        )
+    }
+    #endif
 
     var body: some View {
         let colors = DayruleColors.resolve(colorScheme: colorScheme, contrast: colorSchemeContrast, reduceTransparency: reduceTransparency)
@@ -127,6 +139,18 @@ struct SettingsView: View {
                     .foregroundStyle(colors.textSecondary)
             }
             .accessibilityElement(children: .contain)
+            #if os(iOS)
+            VStack(alignment: .leading, spacing: Tokens.Space.s) {
+                Text("Text size")
+                    .foregroundStyle(colors.text)
+                TextSizeChips(selection: textSizeBinding, colors: colors)
+                    .accessibilityIdentifier("settings.textSize")
+                Text("Medium is the default. Stays on this device.")
+                    .font(DayruleType.helper)
+                    .foregroundStyle(colors.textSecondary)
+            }
+            .accessibilityElement(children: .contain)
+            #endif
             VStack(alignment: .leading, spacing: Tokens.Space.s) {
                 Picker(selection: doneModeBinding) {
                     Text("Immediately").tag(DoneMode.immediately)
@@ -594,34 +618,73 @@ private struct AppearanceChips: View {
     var body: some View {
         HStack(spacing: Tokens.Space.s) {
             ForEach(AppearancePreference.allCases) { pref in
-                let selected = selection == pref
-                Button {
+                SettingsChoiceChip(
+                    title: pref.title,
+                    selected: selection == pref,
+                    colors: colors,
+                    identifier: "settings.appearance.\(pref.rawValue)"
+                ) {
                     selection = pref
-                } label: {
-                    Text(pref.title)
-                        .dayruleRowTitle(.medium)
-                        .foregroundStyle(selected ? colors.accent : colors.text)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, Tokens.Space.s)
-                        .background(
-                            RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous)
-                                .fill(selected ? colors.selectedRow : colors.sidebarWash)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous)
-                                .strokeBorder(
-                                    selected
-                                        ? colors.accent.opacity(colors.increasedContrast ? 0.7 : 0.45)
-                                        : colors.hairline,
-                                    lineWidth: colors.increasedContrast ? 1.5 : 1
-                                )
-                        )
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-                .accessibilityIdentifier("settings.appearance.\(pref.rawValue)")
             }
         }
+    }
+}
+
+#if os(iOS)
+/// Paper chips for Small / Medium / Large list text (iOS only).
+private struct TextSizeChips: View {
+    @Binding var selection: TextSizePreference
+    var colors: DayruleColors
+
+    var body: some View {
+        HStack(spacing: Tokens.Space.s) {
+            ForEach(TextSizePreference.allCases) { pref in
+                SettingsChoiceChip(
+                    title: pref.title,
+                    selected: selection == pref,
+                    colors: colors,
+                    identifier: "settings.textSize.\(pref.rawValue)"
+                ) {
+                    selection = pref
+                }
+            }
+        }
+    }
+}
+#endif
+
+private struct SettingsChoiceChip: View {
+    var title: String
+    var selected: Bool
+    var colors: DayruleColors
+    var identifier: String
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .dayruleRowTitle(.medium)
+                .foregroundStyle(selected ? colors.accent : colors.text)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, Tokens.Space.s)
+                .background(
+                    RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous)
+                        .fill(selected ? colors.selectedRow : colors.sidebarWash)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous)
+                        .strokeBorder(
+                            selected
+                                ? colors.accent.opacity(colors.increasedContrast ? 0.7 : 0.45)
+                                : colors.hairline,
+                            lineWidth: colors.increasedContrast ? 1.5 : 1
+                        )
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(identifier)
     }
 }
 
