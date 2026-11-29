@@ -22,6 +22,7 @@ struct DayruleApp: App {
 
     init() {
         Primitives.ready()
+        ClientErrorReports.install()
         #if os(iOS)
         ReminderBackgroundRefresh.registerLauncher()
         DayruleNavAppearance.configure()

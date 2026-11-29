@@ -93,7 +93,8 @@ ship in a binary. TestFlight builds use the production host
 - Auto-lock after 15 minutes idle unless the user chose stay-unlocked on
   this device (same defaults as web).
 - No third-party analytics, trackers or ad SDKs. No shipping Crashlytics /
-  Amplitude / etc. without an explicit local plan decision.
+  Amplitude / etc. Own `POST /api/v1/errors` is allowed (decision 77):
+  clipped message/stack/build only; never decrypted content.
 - Network: TLS to `dayrule.app` only (plus HIBP range API for breached-
   password checks, same k-anonymity rules as web; plus the local server in
   Debug builds only). Certificate pinning is deferred until Cloudflare (or

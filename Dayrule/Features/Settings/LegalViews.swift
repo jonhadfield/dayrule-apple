@@ -86,6 +86,7 @@ struct LegalDocumentView: View {
         bullet("Signed-in devices — a label such as “Safari on iOS” or “Dayrule on iPhone”, when each was last used, and its IP address in our hosting provider’s logs, so you can see and sign out your devices and so we can keep the service secure.")
         bullet("How much you store and when you sync — the number and size of your encrypted records (to apply storage limits) and when your devices sync.")
         bullet("Reminder times on the web, only if you turn web reminders on — when each reminder is due, never what it’s for. The native app schedules local notifications on your device instead and does not send reminder contents to the server.")
+        bullet("Crash reports — if the app hits an uncaught error, it may send a short message, stack trace, build id and user-agent so we can fix bugs. These never include your to-dos or other decrypted content.")
         para("We use this to provide the service you’ve asked for (the contract between us) and, for security records like IP addresses and rate limits, our legitimate interest in keeping Dayrule safe from abuse. We don’t sell data, show ads, or use analytics or tracking.")
 
         heading("Who else is involved")
@@ -99,6 +100,7 @@ struct LegalDocumentView: View {
         bullet("Deleting your account removes everything we hold about you straight away, including your email address. Our database provider keeps a rolling six hours of history for recovery, after which it is gone from there too.")
         bullet("Signed-in sessions: 30 days from last use.")
         bullet("Email codes: deleted within a day. Web reminder times: deleted two days after they’re due.")
+        bullet("Crash reports: 30 days, then deleted automatically.")
         bullet("Records of deleted items, kept so your devices stay in step: 90 days, encrypted.")
 
         heading("On this device")

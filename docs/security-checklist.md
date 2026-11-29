@@ -43,7 +43,8 @@ in code or by a named manual step — not by assumption.
 - [x] No Spotlight / Siri / Handoff / content widgets donations in code
 - [x] Count-only Home Screen / Lock Screen widgets (decision 76): App Group publishes Inbox/Today/overdue/Scheduled open counts only; cleared on lock, sign-out, and account deletion (`WidgetCountsStore`; never titles)
 - [x] Notification titles opt-in; default body is time-only
-- [x] No third-party analytics / crash / ad SDKs
+- [x] No third-party analytics / crash / ad SDKs; optional own
+  `POST /api/v1/errors` (message/stack/build only; decision 77)
 - [x] iOS refuses third-party keyboard extensions (`DayruleAppDelegate` / PLAN §8.7) so recovery words are not delivered to a Full Access keyboard
 
 ## Manual / release gates

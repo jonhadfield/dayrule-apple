@@ -59,6 +59,12 @@ synced vault.
   Pinning waits until Cloudflare (or equivalent) terminates client TLS
   with a key we control (PLAN decision 27); pinning Vercel-rotated
   leafs is intentionally avoided.
+- **Crash reports** — uncaught Objective-C exceptions may `POST /api/v1/errors`
+  with a clipped message, optional stack, build id and user-agent (web
+  decision 10 / native decision 77). No Bearer on that path; never to-do
+  bodies. Fail open. Swift `fatalError` / signals are not captured (same
+  class of residual as web window handlers vs process crashes). No
+  MetricKit and no third-party crash SDK.
 - **Plaintext export** — Settings → Your data export is plaintext by design;
   the UI warns. Not an at-rest store bypass.
 
