@@ -78,6 +78,7 @@
 		5918594B0FBFE10D41E83D91 /* ListReorderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D52A19DBDF17A81143BBB2BD /* ListReorderTests.swift */; };
 		5A048A85A6C0638C7B943561 /* ReorderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39249F4D8A3C33FC891105E8 /* ReorderTests.swift */; };
 		5AB7B1A1573F2E7076748582 /* ShareInboxTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB493133287A151825B301F3 /* ShareInboxTests.swift */; };
+		5B2B3B94C08545C375DD10B6 /* ClientErrorReports.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA8FADEA7A79807EB28D257E /* ClientErrorReports.swift */; };
 		5E0920F2191716FAD5F98F26 /* DayruleAppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E55B98A401C2DDA581BCB05 /* DayruleAppDelegate.swift */; };
 		5F8FEFAA2AA24393BB62A826 /* MacAutofillPasswordReconcileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F741A6B0A4AAD8E929276CD7 /* MacAutofillPasswordReconcileTests.swift */; };
 		60B142A450813BC7E3EB9533 /* ActorRecordCipherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF20AE08BE769257EF340816 /* ActorRecordCipherTests.swift */; };
@@ -110,6 +111,7 @@
 		86D384A0480998C95EF5FE25 /* ISOStamp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DBDE6106B1405EEE9CD140F /* ISOStamp.swift */; };
 		87CB98D2087F020ED18D6C2C /* EntityStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6DBC1EB24406A3D9144D9A4 /* EntityStore.swift */; };
 		88DDAAD2A9D4C431A5762B6F /* SyncEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AF7F65FB80AA94DB79E66B6 /* SyncEngine.swift */; };
+		890AB9F4D154C927B7762FF6 /* ClientErrorReportsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AC4821717947F72F6CE30AE /* ClientErrorReportsTests.swift */; };
 		8AB5490936714AEF0B2A2421 /* VaultToEntitiesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9DB67593F5F177017269F6B /* VaultToEntitiesTests.swift */; };
 		8F88FCD904DA13658C8038DE /* Repeats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 719D685FDE95FE6C63E90CB5 /* Repeats.swift */; };
 		904D22371E4ED5CE0730A0D9 /* ListChipRoutingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57166D009D9E5773D74A974F /* ListChipRoutingTests.swift */; };
@@ -286,6 +288,7 @@
 		28F2D0BBD25CD2A1F10E0046 /* ListsBrowserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListsBrowserView.swift; sourceTree = "<group>"; };
 		2926027C49B5BEDF339EC385 /* EnvelopeB64.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnvelopeB64.swift; sourceTree = "<group>"; };
 		29C225964995BA55648E51D5 /* HelpView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelpView.swift; sourceTree = "<group>"; };
+		2AC4821717947F72F6CE30AE /* ClientErrorReportsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientErrorReportsTests.swift; sourceTree = "<group>"; };
 		2C87174387804A6982E10602 /* DesignCaptures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignCaptures.swift; sourceTree = "<group>"; };
 		3037F2486DC68756EDD60968 /* BiometricUnlockTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiometricUnlockTests.swift; sourceTree = "<group>"; };
 		30FEBE8973C6AC877997556D /* ThingsImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThingsImport.swift; sourceTree = "<group>"; };
@@ -394,6 +397,7 @@
 		B2B53788BB5B0576D260AC5F /* HeadingSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeadingSheetView.swift; sourceTree = "<group>"; };
 		B5D74A31D06E83A0F0DD471D /* Lists.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lists.swift; sourceTree = "<group>"; };
 		B6A9CCB3D751BB5F83672A3E /* Recovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Recovery.swift; sourceTree = "<group>"; };
+		BA8FADEA7A79807EB28D257E /* ClientErrorReports.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientErrorReports.swift; sourceTree = "<group>"; };
 		BAA30D6213A5764218158BEF /* APIClientRateLimitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClientRateLimitTests.swift; sourceTree = "<group>"; };
 		BACF7F93D8F4348B70B1292C /* VaultToEntities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultToEntities.swift; sourceTree = "<group>"; };
 		BDDCC05C77C56DAEBBE5D6C6 /* RepeatsStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepeatsStoreTests.swift; sourceTree = "<group>"; };
@@ -549,6 +553,7 @@
 			children = (
 				7B779DA6B2031BF08649C89C /* APIClient.swift */,
 				14C10485E36552B5A2566472 /* APIConfig.swift */,
+				BA8FADEA7A79807EB28D257E /* ClientErrorReports.swift */,
 				EB8C8968ECDB5433251704AB /* SessionStore.swift */,
 			);
 			path = Networking;
@@ -658,6 +663,7 @@
 				3037F2486DC68756EDD60968 /* BiometricUnlockTests.swift */,
 				460E9E84AF5DF4F41A3DAD8E /* BreachCheckTests.swift */,
 				E34B59C8D0191E0E52C125A9 /* CipherStoreTests.swift */,
+				2AC4821717947F72F6CE30AE /* ClientErrorReportsTests.swift */,
 				E3F529958287BF2C2D09E0BC /* ClientPlatformTests.swift */,
 				7A2AD6B1FAF690DE64AF7DD0 /* CryptoVectorsTests.swift */,
 				D8952B8F3BECCB4CC3A31C74 /* DesignCaptureTests.swift */,
@@ -1087,6 +1093,7 @@
 				2CC31B890CE1BD8E39BAECC3 /* ButtonStyles.swift in Sources */,
 				AEDF21E5F48B258B5EAD7398 /* Change.swift in Sources */,
 				72DF698BFC2789D563A8D443 /* CipherStore.swift in Sources */,
+				5B2B3B94C08545C375DD10B6 /* ClientErrorReports.swift in Sources */,
 				469EF88CBE833E8769F66FE2 /* ClientPlatform.swift in Sources */,
 				AA554C553310463AD0D2FD75 /* Commands.swift in Sources */,
 				21138D9A05616693177465CB /* CountBadge.swift in Sources */,
@@ -1237,6 +1244,7 @@
 				27636766A432DA9040300663 /* BiometricUnlockTests.swift in Sources */,
 				E78FC6489412F9F58F1DBACD /* BreachCheckTests.swift in Sources */,
 				B92BC3DEDEE1C309337B6152 /* CipherStoreTests.swift in Sources */,
+				890AB9F4D154C927B7762FF6 /* ClientErrorReportsTests.swift in Sources */,
 				62C1B94F068C10E436E2B473 /* ClientPlatformTests.swift in Sources */,
 				85124F6031198380233EA8D5 /* CryptoVectorsTests.swift in Sources */,
 				13B224BBE84FB47F32ABA8F7 /* DesignCaptureTests.swift in Sources */,

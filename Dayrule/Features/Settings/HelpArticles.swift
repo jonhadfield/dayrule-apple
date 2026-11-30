@@ -324,7 +324,7 @@ struct HelpArticleView: View {
         )
         heading("What we can see", colors)
         para(
-            "Your email address, how much you store, when your devices sync, and — only if you turn reminders on — that a reminder is due. Never what you’ve written. Privacy under Help → Legal has the details.",
+            "Your email address, how much you store, when your devices sync, and — only if you turn reminders on — that a reminder is due. Crash reports may include a short message and stack, never what you’ve written. Privacy under Help → Legal has the details.",
             colors
         )
     }
