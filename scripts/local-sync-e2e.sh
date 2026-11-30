@@ -98,7 +98,7 @@ xcodebuild test \
   -only-testing:DayruleTests/SyncE2ETests \
   CODE_SIGNING_ALLOWED=NO
 
-DEST=$(xcrun simctl list devices available -j | python3 -c "
+UDID=$(xcrun simctl list devices available -j | python3 -c "
 import json,sys,re
 devices=json.load(sys.stdin)['devices']
 candidates=[]
@@ -114,8 +114,22 @@ for runtime,devs in devices.items():
 if not candidates:
   raise SystemExit('no iPhone simulator on iOS 18+')
 candidates.sort(reverse=True)
-print(f'platform=iOS Simulator,id={candidates[0][1]}')
+print(candidates[0][1])
 ")
+DEST="platform=iOS Simulator,id=$UDID"
+echo "Using simulator $UDID"
+
+# Same erase+boot+bootstatus dance as CI unit tests. Without it, xcodebuild
+# often finishes the SyncUITests compile then hangs until the workflow step
+# timeout (weekly 2026-11-30: ~12m silence after build, orphan xcodebuild).
+boot_sim() {
+  xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true
+  xcrun simctl erase "$UDID"
+  xcrun simctl boot "$UDID"
+  # macOS has no GNU timeout; perl alarm bounds a stuck bootstatus.
+  perl -e 'alarm shift; exec @ARGV' 180 xcrun simctl bootstatus "$UDID" -b
+}
+boot_sim || boot_sim
 
 python3 - <<'PY'
 import json, os
@@ -130,8 +144,9 @@ with open("/tmp/dayrule-e2e-config.json", "w", encoding="utf-8") as f:
 PY
 
 echo "==> SyncUITests ($DEST)"
-# Allow time for Argon2id during create-account (64 MiB × 3).
-xcodebuild test \
+# Allow time for Argon2id during create-account (64 MiB × 3). Bound the whole
+# xcodebuild so a post-compile hang fails before the workflow's 18m step cap.
+perl -e 'alarm shift; exec @ARGV' 720 xcodebuild test \
   -project Dayrule.xcodeproj \
   -scheme Dayrule \
   -destination "$DEST" \

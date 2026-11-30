@@ -103,8 +103,9 @@ enum Tokens {
     #endif
 
     /// Dense (Mac / iPad regular): `rowHeightDesktop`. Phone: `rowHeightPhone`.
-    static func rowMinHeight(dense: Bool) -> CGFloat {
-        dense ? rowHeightDesktop : rowHeightPhone
+    /// `textBump` grows the row with iOS Settings text size (Small/Medium/Large).
+    static func rowMinHeight(dense: Bool, textBump: CGFloat = 0) -> CGFloat {
+        (dense ? rowHeightDesktop : rowHeightPhone) + textBump
     }
     static let formMaxWidth: CGFloat = 420
     static let readingMaxWidth: CGFloat = 720

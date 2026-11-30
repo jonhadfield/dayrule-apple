@@ -127,6 +127,7 @@ struct ListsBrowserView: View {
     @State private var cachedDoneCount = 0
     @ScaledMetric(relativeTo: .body) private var tabIconSize: CGFloat = 18
     @ScaledMetric(relativeTo: .body) private var browseIconWidth: CGFloat = 22
+    @Environment(\.dayruleTextSizeBump) private var textBump
 
     private struct EditTarget: Identifiable {
         var id: ID
@@ -383,6 +384,10 @@ struct ListsBrowserView: View {
             applyWhenToSelection(.today)
         case .whenTomorrow:
             applyWhenToSelection(.tomorrowDate)
+        case .whenBacklog:
+            applyWhenToSelection(.backlog)
+        case .whenNotNow:
+            applyWhenToSelection(.notNow)
         case .newProject:
             addProject(areaId: areaIdForNewProject)
         case .newArea:
@@ -420,6 +425,8 @@ struct ListsBrowserView: View {
     private enum SelectionWhen {
         case today
         case tomorrowDate
+        case backlog
+        case notNow
     }
 
     private func applyWhenToSelection(_ when: SelectionWhen) {
@@ -431,6 +438,8 @@ struct ListsBrowserView: View {
                     switch when {
                     case .today: return .today
                     case .tomorrowDate: return .date(When.addLocalDays(env.today, 1))
+                    case .backlog: return .ready
+                    case .notNow: return .later
                     }
                 }()
                 try Commands.setWhen(d, env, ids: ids, when: cmd)
@@ -443,6 +452,10 @@ struct ListsBrowserView: View {
                     return ids.count == 1 ? "Moved 1 to-do to Today" : "Moved \(ids.count) to-dos to Today"
                 case .tomorrowDate:
                     return ids.count == 1 ? "Moved 1 to-do to Tomorrow" : "Moved \(ids.count) to-dos to Tomorrow"
+                case .backlog:
+                    return ids.count == 1 ? "Moved 1 to-do to Backlog" : "Moved \(ids.count) to-dos to Backlog"
+                case .notNow:
+                    return ids.count == 1 ? "Moved 1 to-do to Not now" : "Moved \(ids.count) to-dos to Not now"
                 }
             }()
             model.undoNotice(label)
@@ -569,7 +582,7 @@ struct ListsBrowserView: View {
                             .symbolVariant(selected ? .fill : .none)
                             .accessibilityHidden(true)
                         Text(tab.title)
-                            .font(DayruleType.tabLabel)
+                            .font(.system(size: 11 + textBump).weight(.medium))
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     }
@@ -1892,7 +1905,7 @@ struct ListsBrowserView: View {
             listRow(row, list: list, colors: colors)
                 .draggable(row.id) {
                     Text(row.title.isEmpty ? "Untitled" : row.title)
-                        .font(DayruleType.rowTitle(dense: true))
+                        .dayruleRowTitle()
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         .background(colors.bg)

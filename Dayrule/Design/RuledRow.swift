@@ -39,6 +39,7 @@ struct RuledRow<Content: View>: View {
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.dayruleDenseLayout) private var denseLayout
+    @Environment(\.dayruleTextSizeBump) private var textBump
 
     init(style: Style = .ruled, @ViewBuilder content: @escaping () -> Content) {
         self.style = style
@@ -54,7 +55,7 @@ struct RuledRow<Content: View>: View {
             .padding(.vertical, Tokens.rowVerticalPadding)
             .frame(
                 maxWidth: .infinity,
-                minHeight: Tokens.rowMinHeight(dense: denseLayout),
+                minHeight: Tokens.rowMinHeight(dense: denseLayout, textBump: textBump),
                 alignment: .leading
             )
             .listRowInsets(
@@ -104,12 +105,16 @@ extension View {
 private struct DayrulePaperListModifier: ViewModifier {
     var macScrollFill: Color?
     @Environment(\.dayruleDenseLayout) private var denseLayout
+    @Environment(\.dayruleTextSizeBump) private var textBump
 
     func body(content: Content) -> some View {
         // iOS List defaults to ~44pt min rows; without this, RuledRow’s shorter
         // minHeight still looks airy (empty space above/below the title).
         content
-            .environment(\.defaultMinListRowHeight, Tokens.rowMinHeight(dense: denseLayout))
+            .environment(
+                \.defaultMinListRowHeight,
+                Tokens.rowMinHeight(dense: denseLayout, textBump: textBump)
+            )
             .listSectionSeparator(.hidden)
             .listRowSeparator(.hidden)
             #if os(macOS)

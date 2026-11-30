@@ -191,6 +191,8 @@ final class AppModel {
         case trashSelection
         case whenToday
         case whenTomorrow
+        case whenBacklog
+        case whenNotNow
         case newProject
         case newArea
     }
