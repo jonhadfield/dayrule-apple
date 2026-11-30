@@ -88,7 +88,6 @@ struct DayrulePageTitle: View {
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .title) private var listIconSize: CGFloat = 26
 
     init(_ title: String, systemImage: String? = nil, iconTint: Color? = nil) {
         self.title = title
@@ -119,7 +118,7 @@ struct DayrulePageTitle: View {
     private func pageTitleIcon(_ colors: DayruleColors) -> some View {
         if let systemImage {
             Image(systemName: systemImage)
-                .font(.system(size: listIconSize))
+                .font(.title.weight(.semibold))
                 .foregroundStyle(iconTint ?? colors.text)
                 .accessibilityHidden(true)
         }

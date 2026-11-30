@@ -52,13 +52,18 @@ final class DayruleUITests: XCTestCase {
             Self.isPlatformOwned(issue, window: window, touchBarFrames: touchBarFrames)
         }
         #else
-        // Residual decision 66: after accessibility-size row/title polish, phone-tab
-        // DT ceiling removal, and sync-label wrapping, Apple’s auditor still flags
-        // some paper chrome (Fraunces titles / toolbar glyphs / compact status) as
-        // Dynamic Type or text-clipped. Ignore only those two types so contrast,
-        // hit region, and traits still fail the build.
+        // Decision 66 polish: text-clipped and fully unsupported Dynamic Type
+        // must fail. Apple’s auditor still reports “partially unsupported” on
+        // the paper phone tab bar and Fraunces page title (Font.custom +
+        // relativeTo) even with text styles — ignore only that residual.
+        let phoneTabTitles: Set<String> = ["Inbox", "Today", "Scheduled", "Browse"]
         try app.performAccessibilityAudit { issue in
-            issue.auditType == .dynamicType || issue.auditType == .textClipped
+            guard issue.auditType == .dynamicType else { return false }
+            guard issue.compactDescription.localizedCaseInsensitiveContains("partially") else {
+                return false
+            }
+            let label = issue.element?.label ?? ""
+            return phoneTabTitles.contains(label) || label.isEmpty
         }
         #endif
         #endif

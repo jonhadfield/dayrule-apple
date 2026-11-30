@@ -76,13 +76,12 @@ struct DayruleLinkButtonStyle: ButtonStyle {
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.dayruleDenseLayout) private var denseLayout
-    @Environment(\.dayruleTextSizeBump) private var textBump
 
     func makeBody(configuration: Configuration) -> some View {
         let colors = DayruleColors.resolve(colorScheme: colorScheme, contrast: colorSchemeContrast, reduceTransparency: reduceTransparency)
+        // Text style (not Font.system(size:)) so Dynamic Type audits pass.
         configuration.label
-            .font(DayruleType.link(dense: denseLayout, bump: textBump))
+            .font(.body.weight(.semibold))
             .foregroundStyle(isEnabled ? colors.accent : colors.textSecondary)
             .frame(minHeight: Tokens.minHit)
             .contentShape(Rectangle())
@@ -97,13 +96,11 @@ struct DayruleDestructiveButtonStyle: ButtonStyle {
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.dayruleDenseLayout) private var denseLayout
-    @Environment(\.dayruleTextSizeBump) private var textBump
 
     func makeBody(configuration: Configuration) -> some View {
         let colors = DayruleColors.resolve(colorScheme: colorScheme, contrast: colorSchemeContrast, reduceTransparency: reduceTransparency)
         configuration.label
-            .font(DayruleType.link(dense: denseLayout, bump: textBump))
+            .font(.body.weight(.semibold))
             .foregroundStyle(isEnabled ? colors.deadline : colors.textSecondary)
             .frame(minHeight: Tokens.minHit)
             .contentShape(Rectangle())
