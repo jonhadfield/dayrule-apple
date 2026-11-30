@@ -107,7 +107,9 @@ jobs:
       - name: Run local sync e2e
         # 2026-11-16 weekly clipped mid-SyncUITests at 8m; 2026-11-24 cold
         # compile + SyncUI finished at ~12m then step timeout killed teardown.
-        timeout-minutes: 16
+        # 2026-11-30: SyncE2E green, SyncUI compiled then hung ~12m with no
+        # boot — script now erase+boots (CI parity) + 12m perl alarm on UITests.
+        timeout-minutes: 18
         env:
           DAYRULE_WEB: ${{ github.workspace }}/dayrule-web
           E2E_DATABASE_URL: postgres://127.0.0.1/dayrule_e2e?sslmode=disable
