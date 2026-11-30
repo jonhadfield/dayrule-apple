@@ -153,6 +153,16 @@ struct DayruleApp: App {
                 }
                 .keyboardShortcut("t", modifiers: [.command, .option])
                 .disabled(model.phase != .unlocked || !model.hasMacListSelection)
+                Button("Move to Backlog") {
+                    model.requestMacChromeAction(.whenBacklog)
+                }
+                .keyboardShortcut("b", modifiers: [.command, .shift])
+                .disabled(model.phase != .unlocked || !model.hasMacListSelection)
+                Button("Move to Not now") {
+                    model.requestMacChromeAction(.whenNotNow)
+                }
+                .keyboardShortcut("b", modifiers: [.command, .option])
+                .disabled(model.phase != .unlocked || !model.hasMacListSelection)
                 Button("Move to Trash") {
                     model.requestMacChromeAction(.trashSelection)
                 }

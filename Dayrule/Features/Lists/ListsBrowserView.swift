@@ -383,6 +383,10 @@ struct ListsBrowserView: View {
             applyWhenToSelection(.today)
         case .whenTomorrow:
             applyWhenToSelection(.tomorrowDate)
+        case .whenBacklog:
+            applyWhenToSelection(.backlog)
+        case .whenNotNow:
+            applyWhenToSelection(.notNow)
         case .newProject:
             addProject(areaId: areaIdForNewProject)
         case .newArea:
@@ -420,6 +424,8 @@ struct ListsBrowserView: View {
     private enum SelectionWhen {
         case today
         case tomorrowDate
+        case backlog
+        case notNow
     }
 
     private func applyWhenToSelection(_ when: SelectionWhen) {
@@ -431,6 +437,8 @@ struct ListsBrowserView: View {
                     switch when {
                     case .today: return .today
                     case .tomorrowDate: return .date(When.addLocalDays(env.today, 1))
+                    case .backlog: return .ready
+                    case .notNow: return .later
                     }
                 }()
                 try Commands.setWhen(d, env, ids: ids, when: cmd)
@@ -443,6 +451,10 @@ struct ListsBrowserView: View {
                     return ids.count == 1 ? "Moved 1 to-do to Today" : "Moved \(ids.count) to-dos to Today"
                 case .tomorrowDate:
                     return ids.count == 1 ? "Moved 1 to-do to Tomorrow" : "Moved \(ids.count) to-dos to Tomorrow"
+                case .backlog:
+                    return ids.count == 1 ? "Moved 1 to-do to Backlog" : "Moved \(ids.count) to-dos to Backlog"
+                case .notNow:
+                    return ids.count == 1 ? "Moved 1 to-do to Not now" : "Moved \(ids.count) to-dos to Not now"
                 }
             }()
             model.undoNotice(label)
