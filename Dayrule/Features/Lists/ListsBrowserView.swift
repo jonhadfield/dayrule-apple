@@ -125,9 +125,10 @@ struct ListsBrowserView: View {
     @State private var cachedTrashCount = 0
     @State private var cachedBacklogCount = 0
     @State private var cachedDoneCount = 0
-    @ScaledMetric(relativeTo: .body) private var tabIconSize: CGFloat = 18
     @ScaledMetric(relativeTo: .body) private var browseIconWidth: CGFloat = 22
+    @ScaledMetric(relativeTo: .caption2) private var phoneTabMinHeight: CGFloat = Tokens.minHit
     @Environment(\.dayruleTextSizeBump) private var textBump
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private struct EditTarget: Identifiable {
         var id: ID
@@ -577,34 +578,33 @@ struct ListsBrowserView: View {
                     selectTab(tab)
                 } label: {
                     VStack(spacing: Tokens.Space.xs) {
-                        Image(systemName: tab.systemImage)
-                            .font(.system(size: tabIconSize, weight: .medium))
-                            .symbolVariant(selected ? .fill : .none)
-                            .accessibilityHidden(true)
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            Image(systemName: tab.systemImage)
+                                .symbolVariant(selected ? .fill : .none)
+                                .accessibilityHidden(true)
+                        }
                         Text(tab.title)
-                            .font(.system(size: 11 + textBump).weight(.medium))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
+                            .font(DayruleType.tabLabel)
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 2)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    // Top-align in the 44pt hit: centred layout put empty space
-                    // under the label while icons kissed the hairline.
-                    .frame(maxWidth: .infinity, minHeight: Tokens.minHit, alignment: .top)
+                    // Top-align in the hit target; height scales with caption2.
+                    .frame(maxWidth: .infinity, minHeight: phoneTabMinHeight, alignment: .top)
                     .padding(.top, Tokens.Space.s)
+                    .padding(.bottom, dynamicTypeSize.isAccessibilitySize ? Tokens.Space.s : 0)
                     .foregroundStyle(selected ? colors.accent : colors.textSecondary)
                     .dayruleAnimation(Motion.quick, value: selected)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityShowsLargeContentViewer()
-                .accessibilityLabel(tab.title)
                 .accessibilityIdentifier("phone.tab.\(String(describing: tab))")
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
         .padding(.horizontal, Tokens.Space.xs)
-        // No Dynamic Type ceiling — the auditor flags `dynamicTypeSize(...cap)` as
-        // “partially unsupported”. Labels stay one line with scale-down; Large
-        // Content Viewer covers AX sizes (decision 66 residual cleared).
+        // Text-style tab labels; scaled min height; AX sizes drop the icon so
+        // the title can grow (decision 66 Dynamic Type polish).
         // Paint into the home-indicator inset so the empty band under the
         // labels is tab chrome, not orphaned page paper.
         .background(colors.sidebar.ignoresSafeArea(edges: .bottom))

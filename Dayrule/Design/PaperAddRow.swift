@@ -57,7 +57,7 @@ struct PaperAddRow: View {
                     }
                 } label: {
                     Image(systemName: "plus")
-                        .font(.system(size: disc * 0.55, weight: .semibold))
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(colors.bg)
                         .frame(width: disc, height: disc)
                         .background(colors.accent, in: Circle())
