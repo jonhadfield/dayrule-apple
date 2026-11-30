@@ -127,6 +127,7 @@ struct ListsBrowserView: View {
     @State private var cachedDoneCount = 0
     @ScaledMetric(relativeTo: .body) private var tabIconSize: CGFloat = 18
     @ScaledMetric(relativeTo: .body) private var browseIconWidth: CGFloat = 22
+    @Environment(\.dayruleTextSizeBump) private var textBump
 
     private struct EditTarget: Identifiable {
         var id: ID
@@ -581,7 +582,7 @@ struct ListsBrowserView: View {
                             .symbolVariant(selected ? .fill : .none)
                             .accessibilityHidden(true)
                         Text(tab.title)
-                            .font(DayruleType.tabLabel)
+                            .font(.system(size: 11 + textBump).weight(.medium))
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     }
@@ -1904,7 +1905,7 @@ struct ListsBrowserView: View {
             listRow(row, list: list, colors: colors)
                 .draggable(row.id) {
                     Text(row.title.isEmpty ? "Untitled" : row.title)
-                        .font(DayruleType.rowTitle(dense: true))
+                        .dayruleRowTitle()
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         .background(colors.bg)

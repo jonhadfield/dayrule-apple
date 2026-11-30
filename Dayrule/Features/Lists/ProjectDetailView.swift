@@ -66,7 +66,7 @@ struct ProjectDetailView: View {
                             ProgressView(value: Double(progress.done), total: Double(progress.total))
                                 .tint(colors.accent)
                             Text("\(progress.done) of \(progress.total)")
-                                .font(DayruleType.meta)
+                                .dayruleMeta()
                                 .monospacedDigit()
                                 .foregroundStyle(colors.textSecondary)
                                 .contentTransition(.numericText(value: Double(progress.done)))
@@ -482,7 +482,7 @@ struct ProjectDetailView: View {
         todoRow(todo, ctx: ctx, colors: colors)
             .draggable(todo.id) {
                 Text(todo.title.isEmpty ? "Untitled" : todo.title)
-                    .font(DayruleType.rowTitle(dense: true))
+                    .dayruleRowTitle()
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                     .background(colors.bg)

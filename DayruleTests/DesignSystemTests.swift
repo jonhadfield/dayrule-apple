@@ -64,6 +64,17 @@ struct DesignSystemTests {
         #expect(Tokens.rowHeightPhone == 24)
         #expect(Tokens.rowLeadingSlot == 24)
         #expect(Tokens.rowVerticalPadding == 0)
+        #expect(Tokens.rowMinHeight(dense: false, textBump: 2) == Tokens.rowHeightPhone + 2)
+    }
+
+    @Test("iOS text size bumps are Small 0 / Medium 1 / Large 2")
+    func textSizePreferenceBumps() {
+        #expect(TextSizePreference.small.pointBump == 0)
+        #expect(TextSizePreference.medium.pointBump == 1)
+        #expect(TextSizePreference.large.pointBump == 2)
+        #expect(TextSizePreference.default == .medium)
+        #expect(DayruleType.rowTitleBase + TextSizePreference.medium.pointBump == 17)
+        #expect(DayruleType.metaBase + TextSizePreference.large.pointBump == 16)
     }
 
     @Test("Bold Text resolves preferred weight to bold")

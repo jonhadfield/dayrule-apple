@@ -77,11 +77,12 @@ struct DayruleLinkButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.dayruleDenseLayout) private var denseLayout
+    @Environment(\.dayruleTextSizeBump) private var textBump
 
     func makeBody(configuration: Configuration) -> some View {
         let colors = DayruleColors.resolve(colorScheme: colorScheme, contrast: colorSchemeContrast, reduceTransparency: reduceTransparency)
         configuration.label
-            .font(DayruleType.link(dense: denseLayout))
+            .font(DayruleType.link(dense: denseLayout, bump: textBump))
             .foregroundStyle(isEnabled ? colors.accent : colors.textSecondary)
             .frame(minHeight: Tokens.minHit)
             .contentShape(Rectangle())
@@ -97,11 +98,12 @@ struct DayruleDestructiveButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.dayruleDenseLayout) private var denseLayout
+    @Environment(\.dayruleTextSizeBump) private var textBump
 
     func makeBody(configuration: Configuration) -> some View {
         let colors = DayruleColors.resolve(colorScheme: colorScheme, contrast: colorSchemeContrast, reduceTransparency: reduceTransparency)
         configuration.label
-            .font(DayruleType.link(dense: denseLayout))
+            .font(DayruleType.link(dense: denseLayout, bump: textBump))
             .foregroundStyle(isEnabled ? colors.deadline : colors.textSecondary)
             .frame(minHeight: Tokens.minHit)
             .contentShape(Rectangle())
