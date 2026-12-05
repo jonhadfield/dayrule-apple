@@ -88,6 +88,9 @@ struct PaperAddRow: View {
                     #if os(macOS)
                     .padding(.leading, -2)
                     #endif
+                    // System keyboard checkmark (not a second accessory “Done” —
+                    // that toolbar pill sat offset on the Add shelf). Empty
+                    // Return/Done resigns focus so phone tabs return (§6.5).
                     .submitLabel(.done)
                     .accessibilityLabel("New to-do")
                     .accessibilityInputLabels(["New to-do", "Add", "Title"])
@@ -98,24 +101,11 @@ struct PaperAddRow: View {
             // tight to the shelf / hairline (list rows use 0 vertical pad).
             .padding(.vertical, Tokens.Space.s)
         }
-        #if os(iOS)
-        // Phone hides the tab bar while the keyboard is up (§6.5); Done is how
-        // you leave Add and get the tabs back. Scroll-to-dismiss also works.
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") {
-                    focusBinding.wrappedValue = false
-                }
-                .fontWeight(.semibold)
-                .accessibilityIdentifier("list.addDone")
-            }
-        }
-        #endif
     }
 
     private func submitFromField() {
         // Empty Done/Return ends adding and dismisses the keyboard (tabs return).
+        // Scroll-to-dismiss also works.
         guard canAdd else {
             focusBinding.wrappedValue = false
             return

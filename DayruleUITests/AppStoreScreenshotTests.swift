@@ -257,11 +257,12 @@ final class AppStoreScreenshotTests: XCTestCase {
                 app.keyboards.buttons["Hide keyboard"].tap()
             } else if app.buttons["Hide keyboard"].exists {
                 app.buttons["Hide keyboard"].tap()
-            } else if app.buttons["list.addDone"].waitForExistence(timeout: 0.5) {
-                app.buttons["list.addDone"].tap()
             } else if app.keyboards.firstMatch.exists {
-                // Resign without requiring a specific sheet title.
-                if app.navigationBars.firstMatch.exists {
+                // Empty Return on Add resigns focus (no accessory Done pill).
+                let field = app.textFields["list.addField"]
+                if field.exists, (field.value as? String).map({ !$0.isEmpty && $0 != "Add" }) != true {
+                    field.typeText("\n")
+                } else if app.navigationBars.firstMatch.exists {
                     app.navigationBars.firstMatch.tap()
                 } else {
                     app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
@@ -314,10 +315,7 @@ final class AppStoreScreenshotTests: XCTestCase {
                     }
                 }
             }
-            // Leave Add so shots aren’t keyboard-first.
-            if app.buttons["list.addDone"].waitForExistence(timeout: 1) {
-                app.buttons["list.addDone"].tap()
-            }
+            // Leave Add so shots aren’t keyboard-first (empty Return resigns).
             dismissKeyboard()
             // Tap the large title to clear any lingering keyboard chrome.
             if app.navigationBars.firstMatch.exists {
