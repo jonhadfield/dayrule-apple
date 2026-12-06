@@ -50,7 +50,7 @@ in code or by a named manual step — not by assumption.
 ## Manual / release gates
 
 - [x] Internal TestFlight / ASC upload history: **0.1.2 (30)** iOS+Mac (2026-11-16); prior **(29)** / **(28)** / **0.1.1 (27)** / **(26)**. **0.1.3 (32)** archived + uploaded 2026-11-21 (Mac wake remount + Gate Passwords AutoFill). **0.1.4** store cut: iOS build **37**, Mac build **35** (Today deadline/When chip parity + shared lock + interim polish; list type / PrivacyCover `#32` held for next version). **0.1.5** iOS+Mac build **38** archived + uploaded 2026-12-05 (list type / PrivacyCover `#32`, text size, crash reports, a11y Dynamic Type polish, Add Done pill).
-- [x] App Store **0.1.1** / **0.1.2** / **0.1.3** approved (trains closed). **0.1.4** iOS build **37** Ready for Distribution (2026-11-27); Mac build **35** in review (expected shortly). **0.1.5** build **38** processing in ASC (2026-12-05).
+- [x] App Store **0.1.1** / **0.1.2** / **0.1.3** approved (trains closed). **0.1.4** iOS build **37** Ready for Distribution (2026-11-27); Mac build **35** in review (expected shortly). **0.1.5** build **38**: iOS Ready for Distribution; Mac Ready for Review (2026-12-06).
 - [x] AASA served for `webcredentials:dayrule.app` (passkey QA; live `application/json` on dayrule.app)
 - [x] Native passkey second-step sign-in (platform assertion after password; recovery still both factors)
 - [x] In-app account deletion (`DELETE /api/v1/account` + wipe local DB / Keychain wraps)

@@ -21,8 +21,9 @@ TestFlight upload (after the iPhone critical path).
 The 0.1.x Mac App Store release already cleared review. Use this list for
 the **next** Mac submission (keep iOS and Mac on the same
 `MARKETING_VERSION` / a `CURRENT_PROJECT_VERSION` at least as new as the
-iPhone build you care about). **0.1.5** Mac+iOS build **38** uploaded to
-ASC 2026-12-05 (list type / PrivacyCover `#32`, text size, crash reports,
+iPhone build you care about). **0.1.5** Mac+iOS build **38** uploaded
+2026-12-05; iOS Ready for Distribution and Mac Ready for Review as of
+2026-12-06 (list type / PrivacyCover `#32`, text size, crash reports,
 a11y Dynamic Type polish, Add Done pill). (**0.1.4** / earlier trains as
 noted in `docs/security-checklist.md`.) Next cut from build **39+**.
 

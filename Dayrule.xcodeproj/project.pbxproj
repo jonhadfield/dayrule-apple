@@ -1481,7 +1481,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = DayruleWidget/DayruleWidget.entitlements;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = VBZY8FBYR5;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DayruleWidget/Info.plist;
@@ -1586,7 +1586,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = DayruleWidget/DayruleWidget.entitlements;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = VBZY8FBYR5;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DayruleWidget/Info.plist;
