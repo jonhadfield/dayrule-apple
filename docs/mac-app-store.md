@@ -21,10 +21,11 @@ TestFlight upload (after the iPhone critical path).
 The 0.1.x Mac App Store release already cleared review. Use this list for
 the **next** Mac submission (keep iOS and Mac on the same
 `MARKETING_VERSION` / a `CURRENT_PROJECT_VERSION` at least as new as the
-iPhone build you care about). **0.1.4** Mac build **35** is in review with
-iOS build **37** Ready for Distribution (2026-11-27). (**0.1.3** / earlier
-trains are closed / approved.) Next cut: **0.1.5** from build **38+** —
-list type / PrivacyCover (`#32`) and later main polish.
+iPhone build you care about). **0.1.5** Mac+iOS build **38** uploaded
+2026-12-05; iOS Ready for Distribution and Mac Ready for Review as of
+2026-12-06 (list type / PrivacyCover `#32`, text size, crash reports,
+a11y Dynamic Type polish, Add Done pill). (**0.1.4** / earlier trains as
+noted in `docs/security-checklist.md`.) Next cut from build **39+**.
 
 1. **Archive + upload** the next Mac build when cutting again. Organizer:
    **Distribute App → App Store Connect**. The local keychain may only have
