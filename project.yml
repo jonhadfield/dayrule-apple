@@ -42,6 +42,8 @@ targets:
         destinationFilters: [iOS]
       - path: Dayrule/Resources/Assets.xcassets
         buildPhase: resources
+      - path: Dayrule/Resources/complete-chime.caf
+        buildPhase: resources
     dependencies:
       - package: Sodium
         product: Clibsodium

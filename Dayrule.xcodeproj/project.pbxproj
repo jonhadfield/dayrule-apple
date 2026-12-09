@@ -62,6 +62,7 @@
 		45D1B97E2C06F645E32F6902 /* PrivacyCoverPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9E6D5CB3BC047F356F46481 /* PrivacyCoverPolicy.swift */; };
 		469EF88CBE833E8769F66FE2 /* ClientPlatform.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92823AC8CF1D01C3B9227872 /* ClientPlatform.swift */; };
 		4B19474584B0F1C1D6ECC138 /* UuidV5Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABA59A162F972005C49AB993 /* UuidV5Tests.swift */; };
+		4BB27CBF5D7148E2DDE018CB /* CompleteChime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D99E8C76FDC4D7CED83B1CB /* CompleteChime.swift */; };
 		4C4E0A198B4141767C26545A /* ListsBrowserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28F2D0BBD25CD2A1F10E0046 /* ListsBrowserView.swift */; };
 		4CDF10FD22A4470066A87487 /* When.swift in Sources */ = {isa = PBXBuildFile; fileRef = A022752FC1044F75EE926924 /* When.swift */; };
 		4D60FE78C54EC00389F8C76D /* DeadlineSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E165E440BCF8CA5695C8C4EB /* DeadlineSheetView.swift */; };
@@ -89,6 +90,7 @@
 		65B98D2879A096D46E81E645 /* PrivacyCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54C3B327A357BE2D6FC2258A /* PrivacyCover.swift */; };
 		663D4D9CFEDB78E5F0756CC0 /* FileProtection.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5FE49922F152AE52CDB2C52 /* FileProtection.swift */; };
 		66B3AE7E8A5FD9422E1DF140 /* GateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43FC547FBEFB77D78A87433D /* GateView.swift */; };
+		66CEBC1710A50931E32587D8 /* complete-chime.caf in Resources */ = {isa = PBXBuildFile; fileRef = C0031893C77640F9B4DA56C4 /* complete-chime.caf */; };
 		695903DD78E14B5017515A5B /* ShareInboxQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFEE03B6C9A72583348D033D /* ShareInboxQueue.swift */; };
 		6AA605579FE15DAFCFB2F682 /* HelpArticles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6908E493CE43FEA346E9E4BE /* HelpArticles.swift */; };
 		6BA8B46AF47B5ADF63E843C2 /* Labels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27CAF46F7EBC5CEC5D22EBC3 /* Labels.swift */; };
@@ -341,6 +343,7 @@
 		6C2E91EF5C081EF755681B85 /* MacWindowCloseGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacWindowCloseGate.swift; sourceTree = "<group>"; };
 		6CE93B71E4258F313852B837 /* OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = OFL.txt; sourceTree = "<group>"; };
 		6D337586253A70A693AAB9D6 /* PrivacyCoverAndIdleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyCoverAndIdleTests.swift; sourceTree = "<group>"; };
+		6D99E8C76FDC4D7CED83B1CB /* CompleteChime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompleteChime.swift; sourceTree = "<group>"; };
 		6F60414FCD654000D6F6DF80 /* Change.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Change.swift; sourceTree = "<group>"; };
 		6FCEB0603F98391154252BCD /* PasskeySignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasskeySignIn.swift; sourceTree = "<group>"; };
 		7002250834D980A75C6C5150 /* FieldStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldStyle.swift; sourceTree = "<group>"; };
@@ -401,6 +404,7 @@
 		BAA30D6213A5764218158BEF /* APIClientRateLimitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClientRateLimitTests.swift; sourceTree = "<group>"; };
 		BACF7F93D8F4348B70B1292C /* VaultToEntities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultToEntities.swift; sourceTree = "<group>"; };
 		BDDCC05C77C56DAEBBE5D6C6 /* RepeatsStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepeatsStoreTests.swift; sourceTree = "<group>"; };
+		C0031893C77640F9B4DA56C4 /* complete-chime.caf */ = {isa = PBXFileReference; path = "complete-chime.caf"; sourceTree = "<group>"; };
 		C27C6E4851E216FA86CFF166 /* DayruleCheckbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayruleCheckbox.swift; sourceTree = "<group>"; };
 		C5988F00B2890D3A2CEB69C2 /* DomainVectorsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainVectorsTests.swift; sourceTree = "<group>"; };
 		C69D04C04D0D3C77D0C2A384 /* ATSLocalNetworkingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ATSLocalNetworkingTests.swift; sourceTree = "<group>"; };
@@ -543,6 +547,7 @@
 			isa = PBXGroup;
 			children = (
 				10BAA0A24A1B4AE9481ABB64 /* Assets.xcassets */,
+				C0031893C77640F9B4DA56C4 /* complete-chime.caf */,
 				E7E230BA135789962B607A3D /* PrivacyInfo.xcprivacy */,
 			);
 			path = Resources;
@@ -564,6 +569,7 @@
 			children = (
 				57D42F2162EFC11D3B7DEE51 /* AccessibilityFocusRestore.swift */,
 				3B3EFB30B8DEE3113910D329 /* ButtonStyles.swift */,
+				6D99E8C76FDC4D7CED83B1CB /* CompleteChime.swift */,
 				CB239E222FB3FCAF4FFFDDCD /* CountBadge.swift */,
 				B18EE7B5F2218B8AB2BD0C51 /* DateText.swift */,
 				C27C6E4851E216FA86CFF166 /* DayruleCheckbox.swift */,
@@ -1046,6 +1052,7 @@
 				411FC4059DB401E59CD873E8 /* Fraunces-Variable.ttf in Resources */,
 				C775694CCF82018A1D9A5071 /* OFL.txt in Resources */,
 				E07D26082132443B3A2CF7A1 /* PrivacyInfo.xcprivacy in Resources */,
+				66CEBC1710A50931E32587D8 /* complete-chime.caf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1096,6 +1103,7 @@
 				5B2B3B94C08545C375DD10B6 /* ClientErrorReports.swift in Sources */,
 				469EF88CBE833E8769F66FE2 /* ClientPlatform.swift in Sources */,
 				AA554C553310463AD0D2FD75 /* Commands.swift in Sources */,
+				4BB27CBF5D7148E2DDE018CB /* CompleteChime.swift in Sources */,
 				21138D9A05616693177465CB /* CountBadge.swift in Sources */,
 				EC72C196606D5324DEBC1640 /* CryptoActor.swift in Sources */,
 				159AAFD9B565E01F6DFA6B39 /* DateText.swift in Sources */,

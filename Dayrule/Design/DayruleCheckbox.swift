@@ -97,6 +97,7 @@ struct DayruleCheckbox: View {
         }
         if old == .open {
             completeCount += 1
+            CompleteChime.play()
         }
         withAnimation(reduceMotion ? Motion.fade : Motion.quick) {
             filled = true
