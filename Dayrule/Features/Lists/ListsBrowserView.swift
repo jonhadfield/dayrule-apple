@@ -1170,7 +1170,7 @@ struct ListsBrowserView: View {
             Commands.trashItems(d, env, ids: [project.id])
         }
         model.noteEntitiesChanged()
-        model.bumpHaptic(\.trash)
+        model.feedbackTrash()
         model.undoNotice("Moved \(title) to Trash")
         clearOrgNavigation(matching: .project(project.id))
     }
@@ -1181,7 +1181,7 @@ struct ListsBrowserView: View {
             Commands.trashItems(d, env, ids: [area.id])
         }
         model.noteEntitiesChanged()
-        model.bumpHaptic(\.trash)
+        model.feedbackTrash()
         model.undoNotice("Moved \(title) to Trash")
         clearOrgNavigation(matching: .area(area.id))
     }
@@ -2422,7 +2422,7 @@ struct ListsBrowserView: View {
             }
             addDrafts.clear(list)
             model.noteEntitiesChanged()
-            model.bumpHaptic(\.add)
+            model.feedbackAdd()
             // Scheduled without a typed When still opens the sheet (default tomorrow).
             // Wait a runloop so the Add field resigns before the sheet takes focus.
             if list == .scheduled, !outcome.appliedWhen {
@@ -2529,6 +2529,7 @@ struct ListsBrowserView: View {
     private func completeSelection() {
         let ids = Array(selectedIds)
         guard !ids.isEmpty else { return }
+        model.armAllClearIfCompletingEmpties(activeList, ids: ids)
         model.store.run("Complete") { d, env in
             Commands.setStatus(d, env, ids: ids, status: .completed)
         }
@@ -2545,7 +2546,7 @@ struct ListsBrowserView: View {
             Commands.trashItems(d, env, ids: ids)
         }
         model.noteEntitiesChanged()
-        model.bumpHaptic(\.trash)
+        model.feedbackTrash()
         model.undoNotice(ids.count == 1 ? "Moved 1 to-do to Trash" : "Moved \(ids.count) to-dos to Trash")
         exitSelecting()
     }
@@ -2554,6 +2555,9 @@ struct ListsBrowserView: View {
         let open = model.entities.todos[id]?.status == .open
             || model.entities.projects[id]?.status == .open
         let status: Status = open ? .completed : .open
+        if status == .completed {
+            model.armAllClearIfCompletingEmpties(activeList, id: id)
+        }
         model.store.run(status == .completed ? "Complete" : "Reopen") { d, env in
             Commands.setStatus(d, env, ids: [id], status: status)
         }
@@ -2584,7 +2588,7 @@ struct ListsBrowserView: View {
             Commands.trashItems(d, env, ids: [id])
         }
         model.noteEntitiesChanged()
-        model.bumpHaptic(\.trash)
+        model.feedbackTrash()
         model.undoNotice("Moved \(title) to Trash")
     }
 
