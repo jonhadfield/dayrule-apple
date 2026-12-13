@@ -42,6 +42,8 @@
 		<true/>
 	</dict>
 #endif
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Show your Apple Calendar events on Today and Scheduled. Events stay on this device and are not synced.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Unlock Dayrule without typing your password.</string>
 	<key>UIAppFonts</key>
