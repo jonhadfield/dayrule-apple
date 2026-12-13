@@ -336,7 +336,7 @@ struct HelpArticleView: View {
         #if os(iOS)
         heading("Apple Calendar overlay", colors)
         para(
-            "If you import from Apple Calendar, Dayrule reads event titles and times through EventKit on this device only. Calendar identifiers (not titles) are remembered so the overlay returns after unlock. Nothing from your calendars is sent to Dayrule’s servers or stored in the encrypted vault.",
+            "If you import from Apple Calendar, Dayrule reads event titles and times through EventKit on this device only. Calendar identifiers (not event titles or account names) are remembered so the overlay returns after unlock. Nothing from your calendars is sent to Dayrule’s servers or stored in the encrypted vault.",
             colors
         )
         #endif

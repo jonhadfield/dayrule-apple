@@ -1591,13 +1591,12 @@ struct ListsBrowserView: View {
         let scheduled = Lists.scheduled(model.entities, ctx)
         let progress = Self.checklistProgress(model.entities)
         let calEvents = model.calendarOverlay.eventsAfter(ctx.today)
+        let calByDate = CalendarEvents.groupedByDate(calEvents)
         let dayGroups = scheduled.days.filter { !$0.items.isEmpty }
         let monthGroups = scheduled.months.filter { !$0.items.isEmpty }
         // Days that have calendar events but no scheduled to-dos yet (web pages.tsx).
         let todoDates = Set(dayGroups.map(\.date))
-        let calOnlyDates = Array(
-            Set(calEvents.map(\.date).filter { !todoDates.contains($0) })
-        ).sorted()
+        let calOnlyDates = Array(calByDate.keys.filter { !todoDates.contains($0) }).sorted()
         let daySections: [(date: LocalDate, items: [ListItem])] =
             dayGroups.map { (date: $0.date, items: $0.items) }
             + calOnlyDates.map { (date: $0, items: []) }
@@ -1609,7 +1608,7 @@ struct ListsBrowserView: View {
             // stacked a system top rule on the page-title hairline (double
             // underline). Day number + “Tomorrow”/weekday still read as headers.
             ForEach(sortedDays, id: \.date) { day in
-                let dayCal = CalendarEvents.onDate(calEvents, day.date)
+                let dayCal = calByDate[day.date] ?? []
                 scheduledDayHeader(
                     day.date,
                     itemCount: day.items.count + dayCal.count,

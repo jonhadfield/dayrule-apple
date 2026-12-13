@@ -17,7 +17,7 @@ final class CalendarOverlayStore {
 
     init() {
         calendarIdentifiers = Self.loadIdentifiers()
-        sourceName = Self.loadSourceName()
+        Self.clearLegacySourceName()
     }
 
     func events(on date: LocalDate) -> [CalendarEvent] {
@@ -35,9 +35,10 @@ final class CalendarOverlayStore {
     ) {
         self.events = events
         self.calendarIdentifiers = calendarIdentifiers
+        // In-memory only — never persist account/source labels to disk.
         self.sourceName = sourceName
         Self.saveIdentifiers(calendarIdentifiers)
-        Self.saveSourceName(sourceName)
+        Self.clearLegacySourceName()
         epoch &+= 1
     }
 
@@ -46,21 +47,23 @@ final class CalendarOverlayStore {
         calendarIdentifiers = []
         sourceName = nil
         Self.saveIdentifiers([])
-        Self.saveSourceName(nil)
+        Self.clearLegacySourceName()
         epoch &+= 1
     }
 
     /// Drop in-memory titles on lock; identifiers stay so unlock can re-query EventKit.
     func clearEventsInMemory() {
-        guard !events.isEmpty else { return }
+        guard !events.isEmpty || sourceName != nil else { return }
         events = []
+        sourceName = nil
         epoch &+= 1
     }
 
-    // MARK: - Persist (ids + label only)
+    // MARK: - Persist (calendar ids only)
 
     private static let idsKey = "dayrule.calendar-overlay.ids"
-    private static let nameKey = "dayrule.calendar-overlay.sourceName"
+    /// Removed: earlier builds stored a source label here.
+    private static let legacyNameKey = "dayrule.calendar-overlay.sourceName"
 
     private static func loadIdentifiers() -> [String] {
         UserDefaults.standard.stringArray(forKey: idsKey) ?? []
@@ -74,15 +77,7 @@ final class CalendarOverlayStore {
         }
     }
 
-    private static func loadSourceName() -> String? {
-        UserDefaults.standard.string(forKey: nameKey)
-    }
-
-    private static func saveSourceName(_ name: String?) {
-        if let name, !name.isEmpty {
-            UserDefaults.standard.set(name, forKey: nameKey)
-        } else {
-            UserDefaults.standard.removeObject(forKey: nameKey)
-        }
+    private static func clearLegacySourceName() {
+        UserDefaults.standard.removeObject(forKey: legacyNameKey)
     }
 }

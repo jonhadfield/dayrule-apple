@@ -79,11 +79,11 @@ synced vault.
   sign-out, and account deletion so a locked device does not advertise
   membership.
 - **Apple Calendar overlay** (Settings → Calendar) — optional EventKit
-  read of calendars the user selects. Event titles/times live in process
-  memory for Today / Scheduled only; UserDefaults remembers calendar
-  identifiers (and a short source label), never event bodies. Nothing is
-  synced, written into the vault, or sent to Dayrule’s servers. Cleared
-  when the user taps Clear.
+  read of calendars the user selects. Event titles/times and account
+  source labels live in process memory for Today / Scheduled only;
+  UserDefaults remembers calendar identifiers only (never titles or
+  source names). Nothing is synced, written into the vault, or sent to
+  Dayrule’s servers. Cleared when the user taps Clear.
 
 ## macOS-specific
 

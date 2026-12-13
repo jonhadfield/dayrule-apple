@@ -99,14 +99,23 @@ enum AppleCalendarImporter {
         return (mapped, sourceName)
     }
 
+    /// Account / store labels only (e.g. “iCloud”), never calendar titles.
     private static func sourceLabel(for calendars: [EKCalendar]) -> String {
-        if calendars.count == 1 {
-            return calendars[0].title
+        let sources = Array(
+            Set(calendars.map(\.source.title).filter { !$0.isEmpty })
+        ).sorted {
+            $0.localizedStandardCompare($1) == .orderedAscending
         }
-        if calendars.count <= 3 {
-            return calendars.map(\.title).joined(separator: ", ")
+        if sources.isEmpty {
+            return calendars.count == 1 ? "1 calendar" : "\(calendars.count) calendars"
         }
-        return "\(calendars.count) calendars"
+        if sources.count == 1 {
+            return sources[0]
+        }
+        if sources.count <= 3 {
+            return sources.joined(separator: ", ")
+        }
+        return "\(sources.count) accounts"
     }
 }
 #endif

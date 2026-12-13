@@ -43,6 +43,9 @@ struct CalendarEventsTests {
         ]
         #expect(CalendarEvents.onDate(events, "2026-12-13").map(\.uid) == ["1"])
         #expect(CalendarEvents.afterDate(events, "2026-12-13").map(\.uid) == ["2", "3"])
+        let grouped = CalendarEvents.groupedByDate(events)
+        #expect(grouped["2026-12-14"]?.map(\.uid) == ["2"])
+        #expect(grouped.keys.sorted() == ["2026-12-13", "2026-12-14", "2026-12-20"])
     }
 
     @Test("sorts by date, then time, then title")

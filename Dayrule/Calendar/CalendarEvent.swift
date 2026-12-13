@@ -22,6 +22,11 @@ enum CalendarEvents {
         events.filter { $0.date > from }
     }
 
+    /// One scan → date buckets for Scheduled day sections.
+    static func groupedByDate(_ events: [CalendarEvent]) -> [LocalDate: [CalendarEvent]] {
+        Dictionary(grouping: events, by: \.date)
+    }
+
     /// Map EventKit-shaped drafts into overlay rows (local date + optional time).
     static func map(
         _ drafts: [Draft],
