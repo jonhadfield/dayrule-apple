@@ -51,7 +51,7 @@ struct ListEmptyPlaceholder<VaultMissing: View>: View {
         } else {
             DayruleEmptyState(
                 systemImage: systemImage,
-                accessibilityLabel: "Nothing in \(listTitle)"
+                accessibilityLabel: "All clear — nothing in \(listTitle)"
             )
         }
     }

@@ -32,6 +32,8 @@ struct SettingsView: View {
     /// `entitiesEpoch` bump (held while Settings is open — decision 59).
     @State private var doneMode: DoneMode = .immediately
     @AppStorage("dayrule.appearance") private var appearanceRaw = AppearancePreference.system.rawValue
+    @AppStorage(DeviceFeedbackPrefs.soundsKey) private var soundsEnabled = true
+    @AppStorage(DeviceFeedbackPrefs.hapticsKey) private var hapticsEnabled = true
     #if os(iOS)
     @AppStorage(DeviceTextSizePrefs.key) private var textSizeRaw = TextSizePreference.default.rawValue
     #endif
@@ -173,6 +175,16 @@ struct SettingsView: View {
                     .foregroundStyle(colors.textSecondary)
             }
             .accessibilityElement(children: .contain)
+            #endif
+            Toggle(isOn: $soundsEnabled) {
+                Text("Sounds").foregroundStyle(colors.text)
+            }
+            .accessibilityIdentifier("settings.sounds")
+            #if os(iOS)
+            Toggle(isOn: $hapticsEnabled) {
+                Text("Haptics").foregroundStyle(colors.text)
+            }
+            .accessibilityIdentifier("settings.haptics")
             #endif
             VStack(alignment: .leading, spacing: Tokens.Space.s) {
                 Picker(selection: doneModeBinding) {

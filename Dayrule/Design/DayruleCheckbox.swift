@@ -80,7 +80,9 @@ struct DayruleCheckbox: View {
             status == .completed ? "Completed" : status == .canceled ? "Canceled" : "Not completed"
         )
         #if os(iOS)
-        .sensoryFeedback(.success, trigger: completeCount)
+        .sensoryFeedback(.success, trigger: completeCount) { _, _ in
+            DeviceFeedbackPrefs.hapticsEnabled
+        }
         #endif
         .onChange(of: status) { old, new in
             transition(from: old, to: new)
@@ -97,6 +99,7 @@ struct DayruleCheckbox: View {
         }
         if old == .open {
             completeCount += 1
+            DayruleSound.playComplete()
         }
         withAnimation(reduceMotion ? Motion.fade : Motion.quick) {
             filled = true

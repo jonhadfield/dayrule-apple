@@ -237,12 +237,24 @@ private struct DayruleWindowRoot: View {
         }
         #if os(iOS)
         .environment(\.dayruleTextSizeBump, textSizeBump)
-        .sensoryFeedback(.impact(weight: .light), trigger: model.haptics.add)
-        .sensoryFeedback(.impact(weight: .medium), trigger: model.haptics.trash)
-        .sensoryFeedback(.success, trigger: model.haptics.unlock)
-        .sensoryFeedback(.selection, trigger: model.haptics.chip)
-        .sensoryFeedback(.error, trigger: model.haptics.error)
-        .sensoryFeedback(.error, trigger: model.notices.errorPulse)
+        .sensoryFeedback(.impact(weight: .light), trigger: model.haptics.add) { _, _ in
+            DeviceFeedbackPrefs.hapticsEnabled
+        }
+        .sensoryFeedback(.impact(weight: .medium), trigger: model.haptics.trash) { _, _ in
+            DeviceFeedbackPrefs.hapticsEnabled
+        }
+        .sensoryFeedback(.success, trigger: model.haptics.unlock) { _, _ in
+            DeviceFeedbackPrefs.hapticsEnabled
+        }
+        .sensoryFeedback(.selection, trigger: model.haptics.chip) { _, _ in
+            DeviceFeedbackPrefs.hapticsEnabled
+        }
+        .sensoryFeedback(.error, trigger: model.haptics.error) { _, _ in
+            DeviceFeedbackPrefs.hapticsEnabled
+        }
+        .sensoryFeedback(.error, trigger: model.notices.errorPulse) { _, _ in
+            DeviceFeedbackPrefs.hapticsEnabled
+        }
         #endif
         #if os(macOS)
         // ASC Mac screenshots start at 1280×800; keep a usable smaller minimum.

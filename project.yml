@@ -42,6 +42,10 @@ targets:
         destinationFilters: [iOS]
       - path: Dayrule/Resources/Assets.xcassets
         buildPhase: resources
+      - path: Dayrule/Resources/Sounds
+        buildPhase: resources
+        excludes:
+          - "**/.DS_Store"
     dependencies:
       - package: Sodium
         product: Clibsodium

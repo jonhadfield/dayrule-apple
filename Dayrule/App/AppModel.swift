@@ -181,6 +181,7 @@ final class AppModel {
     func undoLast() {
         guard store.undo() != nil else { return }
         noteEntitiesChanged()
+        DayruleSound.play(.undo)
     }
 
     func redoLast() {
@@ -249,7 +250,55 @@ final class AppModel {
     var haptics = HapticTicks()
 
     func bumpHaptic(_ keyPath: WritableKeyPath<HapticTicks, Int>) {
+        guard DeviceFeedbackPrefs.hapticsEnabled else { return }
         haptics[keyPath: keyPath] += 1
+    }
+
+    /// Soft add cue (haptic + sound). Prefer over bare `bumpHaptic(\.add)`.
+    func feedbackAdd() {
+        bumpHaptic(\.add)
+        DayruleSound.play(.add)
+    }
+
+    /// Soft trash cue (haptic + sound). Prefer over bare `bumpHaptic(\.trash)`.
+    func feedbackTrash() {
+        bumpHaptic(\.trash)
+        DayruleSound.play(.trash)
+    }
+
+    /// Arm all-clear when completing would empty the list; call before the store write.
+    func armAllClearIfCompletingEmpties(_ list: ListName, id: ID) {
+        armAllClearIfCompletingEmpties(list, ids: [id])
+    }
+
+    func armAllClearIfCompletingEmpties(_ list: ListName, ids: some Collection<ID>) {
+        let completing = Set(ids)
+        guard !completing.isEmpty else { return }
+        let open = Set(openIds(in: list))
+        guard !open.isEmpty, open.isSubset(of: completing) else { return }
+        DayruleSound.armAllClear()
+    }
+
+    private func openIds(in list: ListName) -> [ID] {
+        let ctx = Lists.Context(today: When.toLocalDate(Date()), keepVisible: nil)
+        switch list {
+        case .inbox:
+            return Lists.inbox(entities, ctx).map(\.id)
+        case .today:
+            return Lists.today(entities, ctx).map(\.id)
+        case .scheduled:
+            let scheduled = Lists.scheduled(entities, ctx)
+            return scheduled.days.flatMap(\.items).map(\.id)
+                + scheduled.months.flatMap(\.items).map(\.id)
+                + scheduled.waiting.map(\.id)
+        case .backlog:
+            return Lists.backlog(entities, ctx).flatMap(\.todos).map(\.id)
+        case .notNow:
+            let notNow = Lists.notNow(entities, ctx)
+            return notNow.projects.map(\.id) + notNow.todos.map(\.id)
+        case .done, .trash:
+            return []
+        }
     }
 
     /// Show `message` with an Undo action for the last store change. Undo only acts while
@@ -707,7 +756,19 @@ final class AppModel {
     /// Avoid no-op `@Observable` writes that invalidate list chrome every poll.
     private func setSyncStatus(_ next: SyncStatus) {
         guard syncStatus != next else { return }
+        let previous = syncStatus
         syncStatus = next
+        switch (previous, next) {
+        case (.syncing, .synced):
+            DayruleSound.play(.syncOk)
+        case (_, .offline), (_, .blocked), (_, .needsUpdate):
+            // Only cue when leaving an in-flight sync (not on quiet re-asserts).
+            if previous == .syncing {
+                DayruleSound.play(.syncFail)
+            }
+        default:
+            break
+        }
     }
 
     private func setSyncError(_ message: String?) {
@@ -1494,7 +1555,7 @@ final class AppModel {
                 }
             }
             noteEntitiesChanged()
-            bumpHaptic(\.add)
+            feedbackAdd()
             undoNotice(
                 titles.count == 1 ? "Added shared to-do" : "Added \(titles.count) shared to-dos"
             )
