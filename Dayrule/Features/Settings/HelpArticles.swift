@@ -130,6 +130,12 @@ struct HelpArticleView: View {
             "Your projects and areas appear there too. Their to-dos also show in Today, Scheduled and Backlog when they fit there.",
             colors
         )
+        #if os(iOS)
+        para(
+            "If you import from Apple Calendar (Settings → Calendar), those events also show on Today and Scheduled as a quiet overlay — not to-dos you can complete.",
+            colors
+        )
+        #endif
         heading("Tags", colors)
         para(
             "Give to-dos tags such as “Errand” or “Phone”. Open a to-do and choose Tags…. In that sheet, press and hold a tag to rename or delete it.",
@@ -327,6 +333,13 @@ struct HelpArticleView: View {
             "Your email address, how much you store, when your devices sync, and — only if you turn reminders on — that a reminder is due. Crash reports may include a short message and stack, never what you’ve written. Privacy under Help → Legal has the details.",
             colors
         )
+        #if os(iOS)
+        heading("Apple Calendar overlay", colors)
+        para(
+            "If you import from Apple Calendar, Dayrule reads event titles and times through EventKit on this device only. Calendar identifiers (not titles) are remembered so the overlay returns after unlock. Nothing from your calendars is sent to Dayrule’s servers or stored in the encrypted vault.",
+            colors
+        )
+        #endif
     }
 
     @ViewBuilder
@@ -418,6 +431,13 @@ struct HelpArticleView: View {
             "On a Mac with Things 3, run the read-only exporter in the Dayrule web repo (tools/things-export) to write a JSON file, then Import… here. Mapping happens on this device; day / week / month / year repeats come across when Things encoded them.",
             colors
         )
+        #if os(iOS)
+        heading("Apple Calendar", colors)
+        para(
+            "Settings → Calendar → Import from Apple Calendar…. Pick which calendars to show. Events appear on Today and Scheduled as a read-only overlay — they are not turned into to-dos, not synced, and not written into your vault. Clear removes the overlay; Refresh re-reads EventKit.",
+            colors
+        )
+        #endif
         heading("Delete your account", colors)
         para(
             "Settings → Account → Delete account…. It deletes everything we hold, straight away, and can’t be undone. Export first if you want a copy. This device is wiped too.",

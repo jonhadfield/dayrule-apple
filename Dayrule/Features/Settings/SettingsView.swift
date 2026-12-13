@@ -17,6 +17,9 @@ struct SettingsView: View {
     #if os(iOS)
     @State private var shareURL: URL?
     @State private var showShare = false
+    @State private var showCalendarImporter = false
+    @State private var calendarSummary: String?
+    @State private var calendarError: String?
     #endif
     @State private var remindersOn = DeviceReminderPrefs.enabled
     @State private var showReminderTitles = DeviceReminderPrefs.showTitles
@@ -72,6 +75,9 @@ struct SettingsView: View {
                 generalChapter(colors: colors)
                 syncUnlockChapter(colors: colors)
                 remindersSection(colors: colors)
+                #if os(iOS)
+                calendarSection(colors: colors)
+                #endif
                 dataSection(colors: colors)
                 aboutChapter(colors: colors)
                 if let email = model.accountEmail {
@@ -93,9 +99,26 @@ struct SettingsView: View {
             .dayruleAnimation(Motion.quick, value: importSummary)
             .dayruleAnimation(Motion.quick, value: importError)
             #if os(iOS)
+            .dayruleAnimation(Motion.quick, value: calendarSummary)
+            .dayruleAnimation(Motion.quick, value: calendarError)
             .sheet(isPresented: $showShare) {
                 if let shareURL {
                     ShareSheet(items: [shareURL])
+                }
+            }
+            .sheet(isPresented: $showCalendarImporter) {
+                AppleCalendarImportSheet(model: model) { result in
+                    calendarError = nil
+                    calendarSummary = nil
+                    switch result {
+                    case .success(let n):
+                        calendarSummary =
+                            n == 0
+                            ? "No upcoming events in those calendars."
+                            : "Showing \(n) event\(n == 1 ? "" : "s") on Today and Scheduled."
+                    case .failure(let error):
+                        calendarError = error.localizedDescription
+                    }
                 }
             }
             #endif
@@ -267,6 +290,84 @@ struct SettingsView: View {
         }
         .dayruleSheetRow(colors: colors)
     }
+
+    #if os(iOS)
+    private func calendarSection(colors: DayruleColors) -> some View {
+        DayruleFormSection {
+            if model.calendarOverlay.isActive {
+                Text(calendarStatusLine)
+                    .font(DayruleType.helper)
+                    .foregroundStyle(colors.textSecondary)
+                    .accessibilityIdentifier("settings.calendar.status")
+            }
+            Button {
+                calendarError = nil
+                showCalendarImporter = true
+            } label: {
+                Label(
+                    model.calendarOverlay.isActive ? "Choose calendars…" : "Import from Apple Calendar…",
+                    systemImage: "calendar"
+                )
+            }
+            .buttonStyle(.dayruleLink)
+            .accessibilityIdentifier("settings.calendar.import")
+            if model.calendarOverlay.isActive {
+                Button {
+                    Task {
+                        calendarError = nil
+                        if let n = await model.refreshCalendarOverlay() {
+                            calendarSummary =
+                                n == 0
+                                ? "No upcoming events in those calendars."
+                                : "Showing \(n) event\(n == 1 ? "" : "s") on Today and Scheduled."
+                        } else {
+                            calendarError = "Couldn’t refresh calendars."
+                        }
+                    }
+                } label: {
+                    Label("Refresh", systemImage: "arrow.clockwise")
+                }
+                .buttonStyle(.dayruleLink)
+                .accessibilityIdentifier("settings.calendar.refresh")
+                Button {
+                    model.calendarOverlay.clear()
+                    calendarSummary = "Calendar overlay cleared."
+                    calendarError = nil
+                } label: {
+                    Label("Clear", systemImage: "xmark.circle")
+                }
+                .buttonStyle(.dayruleLink)
+                .accessibilityIdentifier("settings.calendar.clear")
+            }
+            if let calendarSummary {
+                Text(calendarSummary)
+                    .font(DayruleType.helper)
+                    .foregroundStyle(colors.textSecondary)
+                    .transition(.opacity)
+            }
+            if let calendarError {
+                inlineError(calendarError, colors: colors)
+            }
+        } header: {
+            DayruleSectionHeader(title: "Calendar", surface: .sheet)
+        } footer: {
+            footerText(
+                "Show Apple Calendar events on Today and Scheduled. Events stay on this device — they are not synced and not written into your vault.",
+                colors: colors
+            )
+        }
+        .dayruleSheetRow(colors: colors)
+    }
+
+    private var calendarStatusLine: String {
+        let n = model.calendarOverlay.events.count
+        let from = model.calendarOverlay.sourceName.map { " from \($0)" } ?? ""
+        if n == 0 {
+            return "No upcoming events\(from)."
+        }
+        return "\(n) event\(n == 1 ? "" : "s")\(from)."
+    }
+    #endif
 
     private func dataSection(colors: DayruleColors) -> some View {
         DayruleFormSection {
