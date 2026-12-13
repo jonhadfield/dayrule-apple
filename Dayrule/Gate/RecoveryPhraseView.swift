@@ -36,7 +36,7 @@ struct RecoveryPhraseView: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($titleFocused)
 
-            Text("Save these 24 words somewhere safe offline — paper or a password manager. If you forget your password and lose this phrase, nobody — including Dayrule — can recover your data.")
+            Text("Save these 24 words somewhere safe — paper or a password manager, not Notes, photos, or messages. If you forget your password and lose this phrase, nobody — including Dayrule — can recover your data.")
                 .font(.body)
                 .foregroundStyle(colors.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
