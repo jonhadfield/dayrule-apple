@@ -1412,6 +1412,8 @@ struct ListsBrowserView: View {
 
     @ViewBuilder
     private func listDetail(list: ListName, colors: DayruleColors) -> some View {
+        // Observe overlay epoch so Today / Scheduled rebuild when calendars refresh.
+        let _ = model.calendarOverlay.epoch
         List {
             if list == .backlog {
                 backlogSections(colors: colors)
@@ -1419,11 +1421,16 @@ struct ListsBrowserView: View {
                 scheduledSections(colors: colors)
             } else {
                 let listRows = rows(for: list)
-                if listRows.isEmpty {
+                let todayCal =
+                    list == .today ? model.calendarOverlay.events(on: ctx.today) : []
+                if listRows.isEmpty, todayCal.isEmpty {
                     // Never replace existing rows with a sync banner — that races Add in e2e
                     // and hides todos for the whole push/pull.
                     emptyRow(list: list)
                 } else {
+                    ForEach(todayCal) { event in
+                        CalendarEventRow(event: event)
+                    }
                     let peers = listRows.filter(\.isTodo).map(\.id)
                     let onMoveOK = listRows.allSatisfy(\.isTodo)
                         && ListReorder.allowsDrag(in: list)
@@ -1583,16 +1590,33 @@ struct ListsBrowserView: View {
     private func scheduledSections(colors: DayruleColors) -> some View {
         let scheduled = Lists.scheduled(model.entities, ctx)
         let progress = Self.checklistProgress(model.entities)
+        let calEvents = model.calendarOverlay.eventsAfter(ctx.today)
+        let calByDate = CalendarEvents.groupedByDate(calEvents)
         let dayGroups = scheduled.days.filter { !$0.items.isEmpty }
         let monthGroups = scheduled.months.filter { !$0.items.isEmpty }
-        if dayGroups.isEmpty, monthGroups.isEmpty, scheduled.waiting.isEmpty {
+        // Days that have calendar events but no scheduled to-dos yet (web pages.tsx).
+        let todoDates = Set(dayGroups.map(\.date))
+        let calOnlyDates = Array(calByDate.keys.filter { !todoDates.contains($0) }).sorted()
+        let daySections: [(date: LocalDate, items: [ListItem])] =
+            dayGroups.map { (date: $0.date, items: $0.items) }
+            + calOnlyDates.map { (date: $0, items: []) }
+        let sortedDays = daySections.sorted { $0.date < $1.date }
+        if sortedDays.isEmpty, monthGroups.isEmpty, scheduled.waiting.isEmpty {
             emptyRow(list: .scheduled)
         } else {
             // Flat rows (not `Section` headers): a Section under the page title
             // stacked a system top rule on the page-title hairline (double
             // underline). Day number + “Tomorrow”/weekday still read as headers.
-            ForEach(dayGroups, id: \.date) { day in
-                scheduledDayHeader(day.date, itemCount: day.items.count, colors: colors)
+            ForEach(sortedDays, id: \.date) { day in
+                let dayCal = calByDate[day.date] ?? []
+                scheduledDayHeader(
+                    day.date,
+                    itemCount: day.items.count + dayCal.count,
+                    colors: colors
+                )
+                ForEach(dayCal) { event in
+                    CalendarEventRow(event: event)
+                }
                 ForEach(day.items, id: \.id) { item in
                     listRow(
                         scheduledRow(item, showDayChip: false, progress: progress),

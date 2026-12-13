@@ -67,6 +67,8 @@ final class AppModel {
     let store = EntityStore()
     let linger = LingerStore()
     let notices = NoticeCenter()
+    /// Device-local Apple Calendar overlay (Today / Scheduled). iOS only; empty on Mac.
+    let calendarOverlay = CalendarOverlayStore()
     /// Bumped when `store.entities` changes so Observation refreshes views.
     private(set) var entitiesEpoch = 0
     private let sessions = SessionStore()
@@ -723,6 +725,7 @@ final class AppModel {
             bumpIdle()
             startSyncPoll()
             ingestShareInboxIfNeeded()
+            refreshCalendarOverlayIfNeeded()
             return
         }
         cipherStore = nil
@@ -1257,6 +1260,7 @@ final class AppModel {
         hasCompletedInitialSync = false
         linger.clear()
         notices.clear()
+        calendarOverlay.clearEventsInMemory()
         // Lock UI first so noteEntitiesChanged does not clear pending notifications.
         phase = .locked
         store.hydrate(.empty())
@@ -1509,6 +1513,7 @@ final class AppModel {
             scheduleRemindersIfUnlocked()
             if phase == .unlocked {
                 ingestShareInboxIfNeeded()
+                refreshCalendarOverlayIfNeeded()
                 // Pull peer writes when returning to the foreground (PLAN §10.3).
                 startSyncPoll()
                 Task { await runSync() }
@@ -1521,6 +1526,35 @@ final class AppModel {
             }
         }
     }
+
+    /// Re-read EventKit when the overlay is active (titles never cached on disk).
+    func refreshCalendarOverlayIfNeeded() {
+        #if os(iOS)
+        Task { await refreshCalendarOverlay() }
+        #endif
+    }
+
+    #if os(iOS)
+    /// Awaitable EventKit refresh for Settings → Refresh.
+    @discardableResult
+    func refreshCalendarOverlay() async -> Int? {
+        guard calendarOverlay.isActive else { return nil }
+        guard AppleCalendarImporter.authorizationGranted() else { return nil }
+        let ids = calendarOverlay.calendarIdentifiers
+        do {
+            let result = try AppleCalendarImporter.fetchEvents(calendarIdentifiers: ids)
+            calendarOverlay.apply(
+                events: result.events,
+                calendarIdentifiers: ids,
+                sourceName: result.sourceName
+            )
+            return result.events.count
+        } catch {
+            // Keep the last in-memory rows; Settings can Clear or re-import.
+            return nil
+        }
+    }
+    #endif
 
     /// macOS: `scenePhase` often stays `.inactive` while the window is usable.
     func applicationBecameActive() {
