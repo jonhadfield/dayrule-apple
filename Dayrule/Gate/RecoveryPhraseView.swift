@@ -36,7 +36,7 @@ struct RecoveryPhraseView: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($titleFocused)
 
-            Text("Write these 24 words down and keep them offline. If you forget your password and lose this phrase, nobody — including Dayrule — can recover your data.")
+            Text("Save these 24 words somewhere safe — paper or a password manager, not Notes, photos, or messages. If you forget your password and lose this phrase, nobody — including Dayrule — can recover your data.")
                 .font(.body)
                 .foregroundStyle(colors.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -51,6 +51,7 @@ struct RecoveryPhraseView: View {
                         Text(word)
                             .font(.body.monospaced())
                             .foregroundStyle(colors.text)
+                            .textSelection(.enabled)
                         Spacer(minLength: 0)
                     }
                     .padding(.vertical, 4)
@@ -76,6 +77,7 @@ struct RecoveryPhraseView: View {
             }
             .buttonStyle(.dayruleLink)
             .dayruleAnimation(Motion.quick, value: copied)
+            .accessibilityHint("Copies all 24 words so you can paste them into a password manager. The clipboard clears after 60 seconds.")
 
             Toggle(isOn: $confirmed) {
                 Text("I have saved this phrase somewhere safe")
@@ -115,13 +117,13 @@ struct RecoveryPhraseView: View {
         }
     }
 
-    /// Local-only, short-lived on iOS; plain pasteboard write on macOS (cleared after 60s).
+    /// Short-lived pasteboard write so the phrase can be pasted into a password
+    /// manager. Expires after 60s on iOS; macOS clears when content is unchanged.
     private func copyRecoveryPhrase(_ joined: String) {
         #if os(iOS)
         UIPasteboard.general.setItems(
             [[UTType.utf8PlainText.identifier: joined]],
             options: [
-                .localOnly: true,
                 .expirationDate: Date().addingTimeInterval(60),
             ]
         )

@@ -73,7 +73,8 @@ synced vault.
 - Third-party keyboards are refused app-wide
   (`shouldAllowExtensionPointIdentifier` → `.keyboard`; UIKit has no
   per-field hook). Password fields also use `SecureField`.
-- Recovery-phrase copy uses a local-only, expiring `UIPasteboard` item.
+- Recovery-phrase copy uses an expiring `UIPasteboard` item (60s) so the
+  phrase can be pasted into a password manager; it is not local-only.
 - **Home Screen count widget** (decision 76) — App Group `UserDefaults`
   holds Inbox/Today **open counts only** (never titles). Cleared on lock,
   sign-out, and account deletion so a locked device does not advertise
@@ -108,5 +109,5 @@ synced vault.
 ## Input hygiene
 
 Password and recovery fields refuse autocorrect. iOS refuses third-party
-keyboards app-wide. Recovery-phrase copy never stays on the pasteboard
-indefinitely.
+keyboards app-wide. Recovery-phrase copy is allowed for paste into a
+password manager and never stays on the pasteboard indefinitely (60s).

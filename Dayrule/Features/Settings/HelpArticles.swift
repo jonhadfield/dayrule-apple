@@ -311,7 +311,7 @@ struct HelpArticleView: View {
         }
         heading("Your recovery phrase", colors)
         para(
-            "When you create your account, Dayrule shows 24 words. They’re the only way back in if you forget your password. Write them down and keep them somewhere safe, away from your devices.",
+            "When you create your account, Dayrule shows 24 words. They’re the only way back in if you forget your password. Save them somewhere safe — paper or a password manager — and avoid Notes, photos, or messages.",
             colors
         )
         tip(
