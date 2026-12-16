@@ -78,7 +78,9 @@ struct ItemEditorSheet: View {
                 .foregroundStyle(colors.text)
                 .focused($focus, equals: .notes)
                 .overlay(alignment: .topLeading) {
-                    if notes.isEmpty {
+                    // Hide while focused so Enter-from-title doesn’t leave a
+                    // caret sitting on the word “Notes”.
+                    if notes.isEmpty, focus != .notes {
                         Text("Notes")
                             .dayruleRowTitle()
                             .foregroundStyle(colors.textSecondary)
