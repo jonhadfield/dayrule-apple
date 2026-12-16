@@ -638,6 +638,12 @@ struct ListsBrowserView: View {
             selectTab(preferToday ? .today : .inbox)
         }
         didApplyDefaultList = true
+        // Empty Inbox after unlock: put the caret in Add so the next move is write.
+        if name == .inbox, Lists.inbox(model.entities, ctx).isEmpty {
+            Task { @MainActor in
+                addFocusNonce &+= 1
+            }
+        }
     }
 
     /// Ideal Mac sidebar width — kept in sync with `MacSidebarChrome` / columnWidth.
@@ -1580,7 +1586,9 @@ struct ListsBrowserView: View {
         ListEmptyPlaceholder(
             model: model,
             listTitle: list.title,
-            systemImage: listImage(list)
+            systemImage: listImage(list),
+            // First useful beat: empty Inbox says what to do (not a coach-mark tour).
+            prompt: list == .inbox ? "Add what’s on your mind" : nil
         ) {
             vaultMissingRow
         }
