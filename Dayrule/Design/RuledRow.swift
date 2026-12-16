@@ -148,10 +148,12 @@ struct DayruleNoteRow: View {
     }
 }
 
-/// Quiet empty list: a large faint glyph, no copy on the page (mirrors web ListShell).
+/// Quiet empty list: a large faint glyph (mirrors web ListShell). Optional
+/// `prompt` is for a single next action — Inbox first-run only, not a tour.
 struct DayruleEmptyState: View {
     var systemImage: String
     var accessibilityLabel: String
+    var prompt: String? = nil
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
@@ -161,15 +163,24 @@ struct DayruleEmptyState: View {
     var body: some View {
         let colors = DayruleColors.resolve(colorScheme: colorScheme, contrast: colorSchemeContrast, reduceTransparency: reduceTransparency)
         RuledRow(style: .note) {
-            Image(systemName: systemImage)
-                .font(.system(size: glyphSize))
-                .foregroundStyle(
-                    colors.textSecondary.opacity(colors.increasedContrast ? 0.28 : 0.15)
-                )
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, Tokens.Space.xxl)
-                .accessibilityElement()
-                .accessibilityLabel(accessibilityLabel)
+            VStack(spacing: Tokens.Space.m) {
+                Image(systemName: systemImage)
+                    .font(.system(size: glyphSize))
+                    .foregroundStyle(
+                        colors.textSecondary.opacity(colors.increasedContrast ? 0.28 : 0.15)
+                    )
+                if let prompt {
+                    Text(prompt)
+                        .font(DayruleType.helper)
+                        .foregroundStyle(colors.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, Tokens.Space.l)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, Tokens.Space.xxl)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(accessibilityLabel)
         }
     }
 }

@@ -41,6 +41,8 @@ struct ListEmptyPlaceholder<VaultMissing: View>: View {
     @Bindable var model: AppModel
     var listTitle: String
     var systemImage: String
+    /// Quiet next-step line under the glyph (Inbox capture only).
+    var prompt: String? = nil
     @ViewBuilder var vaultMissing: () -> VaultMissing
 
     var body: some View {
@@ -49,9 +51,12 @@ struct ListEmptyPlaceholder<VaultMissing: View>: View {
         } else if model.vault == nil, model.errorMessage != nil {
             vaultMissing()
         } else {
+            let a11y = prompt.map { "\(listTitle) is empty. \($0)" }
+                ?? "All clear — nothing in \(listTitle)"
             DayruleEmptyState(
                 systemImage: systemImage,
-                accessibilityLabel: "All clear — nothing in \(listTitle)"
+                accessibilityLabel: a11y,
+                prompt: prompt
             )
         }
     }
