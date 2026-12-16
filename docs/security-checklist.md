@@ -58,6 +58,6 @@ in code or by a named manual step — not by assumption.
 - [x] Privacy nutrition label (App Store Connect) — filled for the shipped iOS + Mac store apps
 - [x] French encryption declaration / export-compliance — answered for the shipped store submissions
 - [x] Mac App Store packaging — `docs/mac-app-store.md` (**0.1.5** Mac **38** with iOS **38**; next cut from build **39**)
-- [x] Server `MIN_IOS_BUILD` / `MIN_MACOS_BUILD` → `426` / `upgrade_required` middleware (web decision 37; client maps to needsUpdate in `AppModel`). **Ops (2026-11-23):** production floors raised to **32** (retire builds below **0.1.3**).
+- [x] Server `MIN_IOS_BUILD` / `MIN_MACOS_BUILD` → `426` / `upgrade_required` middleware (web decision 37; client maps to needsUpdate in `AppModel`). **Ops (2026-11-23):** production floors raised to **32** (retire builds below **0.1.3**). **Ops (2026-12-06):** production `MIN_IOS_BUILD` **38** (0.1.5 Ready for Distribution); `MIN_MACOS_BUILD` **35** (0.1.4 floor until 0.1.5 Mac clears review → then raise to **38**). Redeployed `dayrule.app`.
 
 **Signed off:** M7 code items and the 0.1.x App Store / Mac App Store release gates above. Revisit nutrition / encryption / demo-account ASC fields only when submitting a new store version.
