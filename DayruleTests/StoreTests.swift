@@ -65,6 +65,50 @@ struct StoreTests {
         #expect(todo?.start != .inbox)
     }
 
+    @Test func captureChipWhenAppliesWhenTitleHasNoWhen() throws {
+        let store = EntityStore(clock: fixedClock())
+        var expectedTomorrow: LocalDate?
+        let todo = try store.run("Add") { d, env -> Todo in
+            expectedTomorrow = When.addLocalDays(env.today, 1)
+            let captured = try Commands.createTodoFromCapture(
+                d, env, rawTitle: "Buy oat milk", placement: .inbox
+            )
+            #expect(!captured.appliedWhen)
+            try Commands.setWhen(
+                d, env,
+                ids: [captured.todo.id],
+                when: AddWhenChoice.tomorrow.commandsWhen(today: env.today)
+            )
+            return captured.todo
+        }
+        #expect(store.entities.todos[todo.id]?.title == "Buy oat milk")
+        #expect(store.entities.todos[todo.id]?.startDate == expectedTomorrow)
+    }
+
+    @Test func captureTitleWhenWinsOverChip() throws {
+        let store = EntityStore(clock: fixedClock())
+        var expectedFromTitle: LocalDate?
+        let todo = try store.run("Add") { d, env -> Todo in
+            expectedFromTitle = When.addLocalDays(env.today, 1)
+            let captured = try Commands.createTodoFromCapture(
+                d, env, rawTitle: "milk tomorrow", placement: .inbox
+            )
+            #expect(captured.appliedWhen)
+            // Chip would say Not now — title When must keep tomorrow.
+            if !captured.appliedWhen {
+                try Commands.setWhen(
+                    d, env,
+                    ids: [captured.todo.id],
+                    when: AddWhenChoice.notNow.commandsWhen(today: env.today)
+                )
+            }
+            return captured.todo
+        }
+        #expect(store.entities.todos[todo.id]?.title == "milk")
+        #expect(store.entities.todos[todo.id]?.startDate == expectedFromTitle)
+        #expect(store.entities.todos[todo.id]?.start != .later)
+    }
+
     @Test func setWhenCompleteAndTrash() throws {
         let store = EntityStore(clock: fixedClock())
         let todo = try store.run("Add") { d, env in

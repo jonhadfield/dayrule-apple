@@ -113,8 +113,8 @@ struct AreaDetailView: View {
                     colors: colors,
                     fieldIdentifier: "area.addField",
                     buttonIdentifier: "area.addButton"
-                ) {
-                    addTodo(draft: orgDrafts.areaTitleBinding(for: areaId))
+                ) { _, when in
+                    addTodo(draft: orgDrafts.areaTitleBinding(for: areaId), when: when)
                 }
             }
         }
@@ -391,20 +391,31 @@ struct AreaDetailView: View {
 
     // MARK: - Actions
 
-    private func addTodo(draft: Binding<String>) {
+    private func addTodo(draft: Binding<String>, when chip: AddWhenChoice? = nil) {
         let title = draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return }
         do {
             _ = try model.store.run("Add") { d, env in
-                try Commands.createTodoFromCapture(
+                let captured = try Commands.createTodoFromCapture(
                     d, env,
                     rawTitle: title,
                     placement: .area(areaId: areaId)
                 )
+                if let chip, !captured.appliedWhen {
+                    try Commands.setWhen(
+                        d, env,
+                        ids: [captured.todo.id],
+                        when: chip.commandsWhen(today: env.today)
+                    )
+                }
+                return captured.todo
             }
             draft.wrappedValue = ""
             model.noteEntitiesChanged()
             model.feedbackAdd()
+            if chip != nil {
+                model.bumpHaptic(\.chip)
+            }
         } catch {
             model.notices.post(Notice(kind: .error, message: error.localizedDescription))
         }
