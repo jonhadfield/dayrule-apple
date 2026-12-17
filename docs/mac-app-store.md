@@ -22,10 +22,11 @@ The 0.1.x Mac App Store release already cleared review. Use this list for
 the **next** Mac submission (keep iOS and Mac on the same
 `MARKETING_VERSION` / a `CURRENT_PROJECT_VERSION` at least as new as the
 iPhone build you care about). **0.1.5** Mac+iOS build **38** uploaded
-2026-12-05; iOS Ready for Distribution and Mac Ready for Review as of
-2026-12-06 (list type / PrivacyCover `#32`, text size, crash reports,
-a11y Dynamic Type polish, Add Done pill). (**0.1.4** / earlier trains as
-noted in `docs/security-checklist.md`.) Next cut from build **39+**.
+2026-12-05; iOS and Mac Ready for Sale (Mac cleared review by 2026-12-17;
+list type / PrivacyCover `#32`, text size, crash reports, a11y Dynamic
+Type polish, Add Done pill). (**0.1.4** / earlier trains as noted in
+`docs/security-checklist.md`.) Production `MIN_*_BUILD` floors are **38**.
+Next store/TF cut from **0.1.6** / build **42+**.
 
 1. **Archive + upload** the next Mac build when cutting again. Organizer:
    **Distribute App → App Store Connect**. The local keychain may only have

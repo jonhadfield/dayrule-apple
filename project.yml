@@ -10,6 +10,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
+    # Single source for app + Share/Widget (avoid ITMS-90473 CFBundleVersion mismatch).
     CURRENT_PROJECT_VERSION: 42
     MARKETING_VERSION: "0.1.6"
     DEVELOPMENT_TEAM: VBZY8FBYR5
@@ -111,8 +112,6 @@ targets:
         SWIFT_STRICT_CONCURRENCY: complete
         TARGETED_DEVICE_FAMILY: "1,2"
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
-        MARKETING_VERSION: "0.1.6"
-        CURRENT_PROJECT_VERSION: 42
   DayruleWidget:
     type: app-extension
     platform: iOS
@@ -129,8 +128,6 @@ targets:
         SWIFT_STRICT_CONCURRENCY: complete
         TARGETED_DEVICE_FAMILY: "1,2"
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
-        MARKETING_VERSION: "0.1.6"
-        CURRENT_PROJECT_VERSION: 42
   DayruleTests:
     type: bundle.unit-test
     supportedDestinations: [iOS, macOS]

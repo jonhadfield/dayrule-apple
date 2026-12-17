@@ -207,6 +207,7 @@
 		EC3D8FA5CA9E901B62FAB086 /* ListsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39F13541F8210D40139B57E9 /* ListsTests.swift */; };
 		EC72C196606D5324DEBC1640 /* CryptoActor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15015B5511061101944C5356 /* CryptoActor.swift */; };
 		ECE9B1AC9008964009DD6614 /* SyncUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5C56A8FF9B8F8902EBAE14A /* SyncUITests.swift */; };
+		ED0D63140576820DC662B838 /* AddWhenChips.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FFD34C0D04313710D2B85B /* AddWhenChips.swift */; };
 		ED439BBE696B9CCD49BD2EE0 /* ForgetDeviceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59193C5EF23C22974DFBFDE3 /* ForgetDeviceTests.swift */; };
 		EDC88977F451F37B9C70CF31 /* SidebarDrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75CACA33277A206551AC39AA /* SidebarDrop.swift */; };
 		EE79B75892A6E2788917751B /* ReminderBackgroundRefresh.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70CD9C2BDF762793FE8A263D /* ReminderBackgroundRefresh.swift */; };
@@ -386,6 +387,7 @@
 		8438C0E4D3766BEAE5D0763A /* EntityJSON.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntityJSON.swift; sourceTree = "<group>"; };
 		843BD93B9F23BD03234E9047 /* FoldLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoldLayoutTests.swift; sourceTree = "<group>"; };
 		86C9326AC09BFCFB95F9AE84 /* AppStoreScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStoreScreenshotTests.swift; sourceTree = "<group>"; };
+		86FFD34C0D04313710D2B85B /* AddWhenChips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddWhenChips.swift; sourceTree = "<group>"; };
 		87D7023605829FF55C543A3A /* Exchange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Exchange.swift; sourceTree = "<group>"; };
 		881A2D3BBE5D545489661A97 /* NavigationChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationChrome.swift; sourceTree = "<group>"; };
 		8A400108E70F551B969D152E /* ShareInboxKeyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareInboxKeyStore.swift; sourceTree = "<group>"; };
@@ -605,6 +607,7 @@
 			isa = PBXGroup;
 			children = (
 				57D42F2162EFC11D3B7DEE51 /* AccessibilityFocusRestore.swift */,
+				86FFD34C0D04313710D2B85B /* AddWhenChips.swift */,
 				3B3EFB30B8DEE3113910D329 /* ButtonStyles.swift */,
 				CB239E222FB3FCAF4FFFDDCD /* CountBadge.swift */,
 				B18EE7B5F2218B8AB2BD0C51 /* DateText.swift */,
@@ -1150,6 +1153,7 @@
 				D39DC922D37ACD64C4737AE0 /* APIConfig.swift in Sources */,
 				2F2C55370B89BEDDAEF4FA50 /* AccessibilityFocusRestore.swift in Sources */,
 				CAC39A6B02E7553B11AD9A9D /* ActorRecordCipher.swift in Sources */,
+				ED0D63140576820DC662B838 /* AddWhenChips.swift in Sources */,
 				96405F6F8F5444DEED7306FA /* AppDatabase.swift in Sources */,
 				9B910EC82E12D991A4D25439 /* AppModel.swift in Sources */,
 				49AB874B23BAC1A7896F7241 /* AppleCalendarImportSheet.swift in Sources */,
@@ -1414,12 +1418,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = DayruleShare/DayruleShare.entitlements;
-				CURRENT_PROJECT_VERSION = 42;
 				DEVELOPMENT_TEAM = VBZY8FBYR5;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DayruleShare/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 0.1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = uk.co.lessknown.dayrule.share;
 				SDKROOT = iphoneos;
 				SWIFT_STRICT_CONCURRENCY = complete;
@@ -1544,12 +1546,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = DayruleShare/DayruleShare.entitlements;
-				CURRENT_PROJECT_VERSION = 42;
 				DEVELOPMENT_TEAM = VBZY8FBYR5;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DayruleShare/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 0.1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = uk.co.lessknown.dayrule.share;
 				SDKROOT = iphoneos;
 				SWIFT_STRICT_CONCURRENCY = complete;
@@ -1561,12 +1561,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = DayruleWidget/DayruleWidget.entitlements;
-				CURRENT_PROJECT_VERSION = 42;
 				DEVELOPMENT_TEAM = VBZY8FBYR5;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DayruleWidget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 0.1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = uk.co.lessknown.dayrule.widget;
 				SDKROOT = iphoneos;
 				SWIFT_STRICT_CONCURRENCY = complete;
@@ -1666,12 +1664,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = DayruleWidget/DayruleWidget.entitlements;
-				CURRENT_PROJECT_VERSION = 42;
 				DEVELOPMENT_TEAM = VBZY8FBYR5;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DayruleWidget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 0.1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = uk.co.lessknown.dayrule.widget;
 				SDKROOT = iphoneos;
 				SWIFT_STRICT_CONCURRENCY = complete;
