@@ -9,6 +9,8 @@ struct PinnedPaperAddBar: View {
     @Binding var title: String
     var colors: DayruleColors
     var focusNonce: Int = 0
+    /// Applied when `focusNonce` bumps (Mac New To-Do for Today / Tomorrow).
+    var seedWhen: AddWhenChoice? = nil
     var keepFocusAfterSubmit: Bool = true
     var fieldIdentifier: String = "list.addField"
     var buttonIdentifier: String = "list.addButton"
@@ -64,6 +66,7 @@ struct PinnedPaperAddBar: View {
         .background(colors.sidebar)
         .accessibilityElement(children: .contain)
         .onChange(of: focusNonce) { _, _ in
+            pendingWhen = seedWhen
             focused = true
         }
         .onChange(of: focused) { _, isFocused in

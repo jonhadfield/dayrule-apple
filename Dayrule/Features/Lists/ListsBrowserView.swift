@@ -88,6 +88,8 @@ struct ListsBrowserView: View {
     @State private var orgDrafts = OrgDetailDrafts()
     /// Bumped to ask the Add bar to focus (Home Screen / ⌘N).
     @State private var addFocusNonce = 0
+    /// Capture When chip to arm when `addFocusNonce` bumps (Mac ⇧⌘N / ⇧⌘Y).
+    @State private var addFocusWhen: AddWhenChoice?
     @State private var whenTarget: WhenTarget?
     @State private var deadlineTarget: WhenTarget?
     @State private var tagTarget: WhenTarget?
@@ -398,7 +400,7 @@ struct ListsBrowserView: View {
 
     /// Home Screen / menu New To-Do: focus Add on the chosen list after unlock (PLAN §1 / §6.6).
     private func consumeFocusAddIfReady() {
-        guard let target = model.pendingFocusAdd, model.phase == .unlocked, !model.vaultLoading else { return }
+        guard let pending = model.pendingFocusAdd, model.phase == .unlocked, !model.vaultLoading else { return }
         model.pendingFocusAdd = nil
         model.showSettings = false
         model.showFind = false
@@ -406,7 +408,7 @@ struct ListsBrowserView: View {
         exitSelecting()
         phonePath = []
         orgPath = []
-        switch target {
+        switch pending.target {
         case .inbox:
             phoneTab = .inbox
             selection = .inbox
@@ -418,7 +420,9 @@ struct ListsBrowserView: View {
             selection = .scheduled
         }
         // Wait a turn so the Add row is on screen before focusing.
+        let seedWhen = pending.when
         Task { @MainActor in
+            addFocusWhen = seedWhen
             addFocusNonce &+= 1
         }
     }
@@ -641,6 +645,7 @@ struct ListsBrowserView: View {
         // Empty Inbox after unlock: put the caret in Add so the next move is write.
         if name == .inbox, Lists.inbox(model.entities, ctx).isEmpty {
             Task { @MainActor in
+                addFocusWhen = nil
                 addFocusNonce &+= 1
             }
         }
@@ -1410,6 +1415,7 @@ struct ListsBrowserView: View {
             list: list,
             colors: colors,
             focusNonce: addFocusNonce,
+            seedWhen: addFocusWhen,
             keepFocusAfterSubmit: list != .scheduled
         ) { title, when in
             addTodo(to: list, title: title, when: when)
@@ -2834,6 +2840,7 @@ private struct PinnedListAddBar: View {
     var list: ListName
     var colors: DayruleColors
     var focusNonce: Int
+    var seedWhen: AddWhenChoice?
     var keepFocusAfterSubmit: Bool
     var onSubmit: (String, AddWhenChoice?) -> Void
 
@@ -2842,6 +2849,7 @@ private struct PinnedListAddBar: View {
             title: drafts.binding(for: list),
             colors: colors,
             focusNonce: focusNonce,
+            seedWhen: seedWhen,
             keepFocusAfterSubmit: keepFocusAfterSubmit
         ) { title, when in
             onSubmit(title, when)
