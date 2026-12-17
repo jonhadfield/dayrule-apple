@@ -148,10 +148,11 @@ struct ProjectDetailView: View {
                     colors: colors,
                     fieldIdentifier: "project.addField",
                     buttonIdentifier: "project.addButton"
-                ) {
+                ) { _, when in
                     addTodo(
                         headingId: nil,
-                        draft: orgDrafts.projectTitleBinding(for: projectId)
+                        draft: orgDrafts.projectTitleBinding(for: projectId),
+                        when: when
                     )
                 }
             }
@@ -681,20 +682,31 @@ struct ProjectDetailView: View {
 
     // MARK: - Actions
 
-    private func addTodo(headingId: ID?, draft: Binding<String>) {
+    private func addTodo(headingId: ID?, draft: Binding<String>, when chip: AddWhenChoice? = nil) {
         let title = draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return }
         do {
             _ = try model.store.run("Add") { d, env in
-                try Commands.createTodoFromCapture(
+                let captured = try Commands.createTodoFromCapture(
                     d, env,
                     rawTitle: title,
                     placement: .project(projectId: projectId, headingId: headingId)
                 )
+                if let chip, !captured.appliedWhen {
+                    try Commands.setWhen(
+                        d, env,
+                        ids: [captured.todo.id],
+                        when: chip.commandsWhen(today: env.today)
+                    )
+                }
+                return captured.todo
             }
             draft.wrappedValue = ""
             model.noteEntitiesChanged()
             model.feedbackAdd()
+            if chip != nil {
+                model.bumpHaptic(\.chip)
+            }
         } catch {
             model.notices.post(Notice(kind: .error, message: error.localizedDescription))
         }

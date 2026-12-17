@@ -1411,8 +1411,8 @@ struct ListsBrowserView: View {
             colors: colors,
             focusNonce: addFocusNonce,
             keepFocusAfterSubmit: list != .scheduled
-        ) { title in
-            addTodo(to: list, title: title)
+        ) { title, when in
+            addTodo(to: list, title: title, when: when)
         }
     }
 
@@ -2420,48 +2420,51 @@ struct ListsBrowserView: View {
         )
     }
 
-    private func addTodo(to list: ListName, title raw: String) {
+    private func addTodo(to list: ListName, title raw: String, when chip: AddWhenChoice? = nil) {
         let title = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return }
         // Use the list on screen, not `selection` — on phone those can diverge.
         do {
-            let outcome = try model.store.run("Add") { d, env -> (todo: Todo, appliedWhen: Bool) in
+            _ = try model.store.run("Add") { d, env -> Todo in
+                let captured: (todo: Todo, appliedWhen: Bool)
                 switch list {
                 case .today:
-                    return try Commands.createTodoFromCapture(
+                    captured = try Commands.createTodoFromCapture(
                         d, env, rawTitle: title, placement: .today
                     )
                 case .backlog:
-                    return try Commands.createTodoFromCapture(
+                    captured = try Commands.createTodoFromCapture(
                         d, env, rawTitle: title, placement: .ready
                     )
                 case .scheduled:
-                    let captured = try Commands.createTodoFromCapture(
+                    captured = try Commands.createTodoFromCapture(
                         d, env, rawTitle: title, placement: .ready
                     )
-                    if captured.appliedWhen {
-                        return captured
+                    if !captured.appliedWhen, chip == nil {
+                        // No title When and no chip — default tomorrow (chips
+                        // cover Today / Backlog / Not now without a sheet).
+                        let tomorrow = When.addLocalDays(env.today, 1)
+                        try Commands.setWhen(d, env, ids: [captured.todo.id], when: .date(tomorrow))
                     }
-                    // No trailing When — default tomorrow and open the sheet.
-                    let tomorrow = When.addLocalDays(env.today, 1)
-                    try Commands.setWhen(d, env, ids: [captured.todo.id], when: .date(tomorrow))
-                    return (todo: captured.todo, appliedWhen: false)
                 default:
-                    return try Commands.createTodoFromCapture(
+                    captured = try Commands.createTodoFromCapture(
                         d, env, rawTitle: title, placement: .inbox
                     )
                 }
+                if let chip, !captured.appliedWhen {
+                    try Commands.setWhen(
+                        d, env,
+                        ids: [captured.todo.id],
+                        when: chip.commandsWhen(today: env.today)
+                    )
+                }
+                return captured.todo
             }
             addDrafts.clear(list)
             model.noteEntitiesChanged()
             model.feedbackAdd()
-            // Scheduled without a typed When still opens the sheet (default tomorrow).
-            // Wait a runloop so the Add field resigns before the sheet takes focus.
-            if list == .scheduled, !outcome.appliedWhen {
-                let id = outcome.todo.id
-                Task { @MainActor in
-                    presentWhen(ids: [id])
-                }
+            if chip != nil {
+                model.bumpHaptic(\.chip)
             }
         } catch {
             model.notices.post(Notice(kind: .error, message: error.localizedDescription))
@@ -2832,7 +2835,7 @@ private struct PinnedListAddBar: View {
     var colors: DayruleColors
     var focusNonce: Int
     var keepFocusAfterSubmit: Bool
-    var onSubmit: (String) -> Void
+    var onSubmit: (String, AddWhenChoice?) -> Void
 
     var body: some View {
         PinnedPaperAddBar(
@@ -2840,8 +2843,8 @@ private struct PinnedListAddBar: View {
             colors: colors,
             focusNonce: focusNonce,
             keepFocusAfterSubmit: keepFocusAfterSubmit
-        ) {
-            onSubmit(drafts.title(for: list))
+        ) { title, when in
+            onSubmit(title, when)
         }
     }
 }
