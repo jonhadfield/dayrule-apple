@@ -26,7 +26,7 @@ iPhone build you care about). **0.1.5** Mac+iOS build **38** uploaded
 list type / PrivacyCover `#32`, text size, crash reports, a11y Dynamic
 Type polish, Add Done pill). (**0.1.4** / earlier trains as noted in
 `docs/security-checklist.md`.) Production `MIN_*_BUILD` floors are **38**.
-Next store/TF cut from **0.1.6** / build **42+**.
+Next store/TF cut from **0.1.6** / build **43+**.
 
 1. **Archive + upload** the next Mac build when cutting again. Organizer:
    **Distribute App → App Store Connect**. The local keychain may only have
