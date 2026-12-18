@@ -116,12 +116,12 @@ struct DayruleApp: App {
                 .keyboardShortcut("n", modifiers: .command)
                 .disabled(model.phase != .unlocked)
                 Button("New To-Do for Today") {
-                    model.requestFocusAdd(.today)
+                    model.requestFocusAdd(.today, when: .today)
                 }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(model.phase != .unlocked)
                 Button("New To-Do for Tomorrow") {
-                    model.requestFocusAdd(.scheduled)
+                    model.requestFocusAdd(.scheduled, when: .tomorrow)
                 }
                 .keyboardShortcut("y", modifiers: [.command, .shift])
                 .disabled(model.phase != .unlocked)

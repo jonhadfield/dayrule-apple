@@ -208,6 +208,13 @@ final class AppModel {
         case scheduled
     }
 
+    /// Queued New To-Do focus (list + optional capture When chip).
+    struct PendingFocusAdd: Equatable {
+        var target: FocusAddTarget
+        /// Pre-selects Today / Tomorrow / … on the paper Add chips (Mac ⇧⌘N / ⇧⌘Y).
+        var when: AddWhenChoice? = nil
+    }
+
     var pendingMacChromeAction: MacChromeAction?
 
     func requestMacChromeAction(_ action: MacChromeAction) {
@@ -231,10 +238,10 @@ final class AppModel {
 
     /// Focus Add after unlock (Home Screen quick action / New To-Do menus).
     /// Survives the lock screen — never creates content while locked.
-    var pendingFocusAdd: FocusAddTarget?
+    var pendingFocusAdd: PendingFocusAdd?
 
-    func requestFocusAdd(_ target: FocusAddTarget = .inbox) {
-        pendingFocusAdd = target
+    func requestFocusAdd(_ target: FocusAddTarget = .inbox, when: AddWhenChoice? = nil) {
+        pendingFocusAdd = PendingFocusAdd(target: target, when: when)
     }
 
     /// iOS haptic pulses beyond completion / tab selection (PLAN §6.4 / decision 38).
