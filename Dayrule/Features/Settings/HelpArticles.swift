@@ -387,11 +387,13 @@ struct HelpArticleView: View {
             ("New To-Do", "⌘N"),
             ("New To-Do for Today", "⇧⌘N"),
             ("New To-Do for Tomorrow", "⇧⌘Y"),
+            ("New To-Do for Backlog", "⇧⌘R"),
+            ("New To-Do for Not now", "⌥⌘R"),
             ("New Project", "⌥⌘N"),
             ("New Area", "⌥⌘A"),
         ], colors)
         tip(
-            "Select to-dos first for Move to Today / Tomorrow / Backlog / Not now / Trash. New Project opens under the area you’re viewing when you’re in one. New To-Do focuses Add; New To-Do for Today / Tomorrow also selects that When chip. End a title with tomorrow or Friday to set When as you type.",
+            "Select to-dos first for Move to Today / Tomorrow / Backlog / Not now / Trash. New Project opens under the area you’re viewing when you’re in one. New To-Do focuses Add; New To-Do for Today / Tomorrow / Backlog / Not now also selects that When chip. End a title with tomorrow or Friday to set When as you type.",
             colors
         )
     }

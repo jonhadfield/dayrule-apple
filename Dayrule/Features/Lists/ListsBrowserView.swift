@@ -418,6 +418,9 @@ struct ListsBrowserView: View {
         case .scheduled:
             phoneTab = .scheduled
             selection = .scheduled
+        case .backlog:
+            selection = .backlog
+            navigatePhone(to: .backlog)
         }
         // Wait a turn so the Add row is on screen before focusing.
         let seedWhen = pending.when

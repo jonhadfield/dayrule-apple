@@ -34,7 +34,8 @@ enum ListChipRouting {
         return .when
     }
 
-    /// Scheduled: day / Tonight → When; reminder clock → Reminder; flag → Deadline.
+    /// Scheduled: reminder clock → Reminder; day / Tonight → When; flag → Deadline.
+    /// Reminder beats the month day chip — the section header already names the day.
     static func scheduled(
         showDayChip: Bool,
         isTemplate: Bool,
@@ -42,10 +43,10 @@ enum ListChipRouting {
         hasReminderClock: Bool,
         hasDeadline: Bool
     ) -> ListChipAction? {
-        if showDayChip { return .when }
         if isTemplate { return nil }
-        if tonight { return .when }
         if hasReminderClock { return .reminder }
+        if showDayChip { return .when }
+        if tonight { return .when }
         if hasDeadline { return .deadline }
         return nil
     }

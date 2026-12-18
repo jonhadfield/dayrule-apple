@@ -70,4 +70,26 @@ struct ListChipRoutingTests {
             ) == .reminder
         )
     }
+
+    @Test("Scheduled reminder clock beats month day chip")
+    func scheduledReminderBeatsDayChip() {
+        #expect(
+            ListChipRouting.scheduled(
+                showDayChip: true,
+                isTemplate: false,
+                tonight: false,
+                hasReminderClock: true,
+                hasDeadline: false
+            ) == .reminder
+        )
+        #expect(
+            ListChipRouting.scheduled(
+                showDayChip: true,
+                isTemplate: false,
+                tonight: true,
+                hasReminderClock: false,
+                hasDeadline: false
+            ) == .when
+        )
+    }
 }
