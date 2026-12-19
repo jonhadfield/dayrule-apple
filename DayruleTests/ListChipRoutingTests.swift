@@ -58,7 +58,7 @@ struct ListChipRoutingTests {
                 tonight: false,
                 hasReminderClock: false,
                 hasDeadline: true
-            ) == .deadline
+            ) == .sheet(.deadline)
         )
         #expect(
             ListChipRouting.scheduled(
@@ -67,7 +67,29 @@ struct ListChipRoutingTests {
                 tonight: false,
                 hasReminderClock: true,
                 hasDeadline: false
-            ) == .reminder
+            ) == .sheet(.reminder)
+        )
+    }
+
+    @Test("Month-bucket templates keep the next-occurrence day as a label")
+    func scheduledTemplateMonthDayIsLabel() {
+        #expect(
+            ListChipRouting.scheduled(
+                showDayChip: true,
+                isTemplate: true,
+                tonight: false,
+                hasReminderClock: false,
+                hasDeadline: true
+            ) == .dayLabel
+        )
+        #expect(
+            ListChipRouting.scheduled(
+                showDayChip: true,
+                isTemplate: true,
+                tonight: false,
+                hasReminderClock: true,
+                hasDeadline: false
+            ) == .dayLabel
         )
     }
 
@@ -80,7 +102,7 @@ struct ListChipRoutingTests {
                 tonight: false,
                 hasReminderClock: true,
                 hasDeadline: false
-            ) == .reminder
+            ) == .sheet(.reminder)
         )
         #expect(
             ListChipRouting.scheduled(
@@ -89,7 +111,7 @@ struct ListChipRoutingTests {
                 tonight: true,
                 hasReminderClock: false,
                 hasDeadline: false
-            ) == .when
+            ) == .sheet(.when)
         )
     }
 }

@@ -1744,7 +1744,7 @@ struct ListsBrowserView: View {
     private func scheduledTrailing(for item: ListItem, showDayChip: Bool) -> TrailingChip? {
         let todo = item.asTodo
         let reminderClock = todo?.reminderAt.flatMap { DayruleDateFormat.clock($0) }
-        guard let action = ListChipRouting.scheduled(
+        guard let route = ListChipRouting.scheduled(
             showDayChip: showDayChip,
             isTemplate: todo?.repeat != nil,
             tonight: todo?.tonight == true,
@@ -1752,38 +1752,48 @@ struct ListsBrowserView: View {
             hasDeadline: item.deadline != nil
         ) else { return nil }
 
-        switch action {
-        case .when:
-            if showDayChip, let day = Lists.scheduledDate(item) {
-                let header = DayruleDateFormat.dayHeader(day, today: ctx.today)
-                let label = header.secondary == "Tomorrow" ? "Tomorrow" : header.primary
-                return TrailingChip(systemImage: "calendar", label: label, isOverdue: false, action: .when)
-            }
-            return TrailingChip(systemImage: "moon", label: "Tonight", isOverdue: false, action: .when)
-        case .reminder:
-            return TrailingChip(
-                systemImage: "clock",
-                label: reminderClock ?? "",
-                isOverdue: false,
-                action: .reminder
-            )
-        case .deadline:
-            guard let deadline = item.deadline else { return nil }
-            if Lists.isOverdue(item, ctx) {
+        switch route {
+        case .dayLabel:
+            return scheduledDayChip(for: item, action: nil)
+        case .sheet(let action):
+            switch action {
+            case .when:
+                if showDayChip {
+                    return scheduledDayChip(for: item, action: .when)
+                }
+                return TrailingChip(systemImage: "moon", label: "Tonight", isOverdue: false, action: .when)
+            case .reminder:
+                return TrailingChip(
+                    systemImage: "clock",
+                    label: reminderClock ?? "",
+                    isOverdue: false,
+                    action: .reminder
+                )
+            case .deadline:
+                guard let deadline = item.deadline else { return nil }
+                if Lists.isOverdue(item, ctx) {
+                    return TrailingChip(
+                        systemImage: "flag",
+                        label: DayruleDateFormat.daysPast(deadline, today: ctx.today, word: .overdue),
+                        isOverdue: true,
+                        action: .deadline
+                    )
+                }
                 return TrailingChip(
                     systemImage: "flag",
-                    label: DayruleDateFormat.daysPast(deadline, today: ctx.today, word: .overdue),
-                    isOverdue: true,
+                    label: DayruleDateFormat.due(deadline, today: ctx.today),
+                    isOverdue: false,
                     action: .deadline
                 )
             }
-            return TrailingChip(
-                systemImage: "flag",
-                label: DayruleDateFormat.due(deadline, today: ctx.today),
-                isOverdue: false,
-                action: .deadline
-            )
         }
+    }
+
+    private func scheduledDayChip(for item: ListItem, action: ListChipAction?) -> TrailingChip? {
+        guard let day = Lists.scheduledDate(item) else { return nil }
+        let header = DayruleDateFormat.dayHeader(day, today: ctx.today)
+        let label = header.secondary == "Tomorrow" ? "Tomorrow" : header.primary
+        return TrailingChip(systemImage: "calendar", label: label, isOverdue: false, action: action)
     }
 
     private var vaultMissingRow: some View {
@@ -1975,14 +1985,7 @@ struct ListsBrowserView: View {
                 }
             },
             onOpen: { openRow(row, list: list) },
-            onChip: {
-                guard let chip = row.trailing else { return }
-                switch chip.action {
-                case .when: presentWhen(ids: [row.id])
-                case .deadline: presentDeadline(ids: [row.id])
-                case .reminder: presentReminder(todoId: row.id)
-                }
-            },
+            onChip: chipHandler(for: row),
             isSelected: selecting && selectedIds.contains(row.id),
             selecting: selecting,
             accessibilityActions: rowActions(row, list: list),
@@ -2020,6 +2023,17 @@ struct ListsBrowserView: View {
         }
         .contextMenu {
             rowContextMenu(row, list: list)
+        }
+    }
+
+    private func chipHandler(for row: Row) -> (() -> Void)? {
+        guard let action = row.trailing?.action else { return nil }
+        return {
+            switch action {
+            case .when: presentWhen(ids: [row.id])
+            case .deadline: presentDeadline(ids: [row.id])
+            case .reminder: presentReminder(todoId: row.id)
+            }
         }
     }
 
@@ -2708,7 +2722,8 @@ struct ListsBrowserView: View {
         var systemImage: String
         var label: String
         var isOverdue: Bool
-        var action: ListChipAction
+        /// `nil` keeps the chip visible without opening a sheet (month-bucket templates).
+        var action: ListChipAction?
     }
 
     private struct Row: Identifiable {

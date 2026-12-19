@@ -241,26 +241,36 @@ struct DayruleTodoRow: View {
         // Keep a 44pt hit target without growing dense 36pt rows (same negative
         // inset pattern as DayruleCheckbox / PaperAddRow).
         let chipHitInset = max(0, (Tokens.minHit - 28) / 2)
-        return Button(action: { onChip?() }) {
-            // Explicit icon + text: a `Label` in a row button can collapse to its icon.
-            // Icon + label already differ overdue (exclamation) vs late (clock) without colour.
-            HStack(spacing: Tokens.Space.xs) {
-                Image(systemName: chip.systemImage)
-                    .imageScale(.small)
-                Text(chip.label)
+        return Group {
+            if let onChip {
+                Button(action: onChip) {
+                    chipChrome(chip, colors: colors)
+                }
+                .buttonStyle(.plain)
+            } else {
+                chipChrome(chip, colors: colors)
             }
-            .dayruleMeta()
-            .foregroundStyle(chip.isOverdue ? colors.deadline : colors.textSecondary)
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.vertical, Tokens.Space.xs)
-            .padding(.horizontal, Tokens.Space.s)
-            .frame(minHeight: Tokens.minHit)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .padding(.vertical, -chipHitInset)
         .layoutPriority(1)
+    }
+
+    private func chipChrome(_ chip: TodoRowModel.Chip, colors: DayruleColors) -> some View {
+        // Explicit icon + text: a `Label` in a row button can collapse to its icon.
+        // Icon + label already differ overdue (exclamation) vs late (clock) without colour.
+        HStack(spacing: Tokens.Space.xs) {
+            Image(systemName: chip.systemImage)
+                .imageScale(.small)
+            Text(chip.label)
+        }
+        .dayruleMeta()
+        .foregroundStyle(chip.isOverdue ? colors.deadline : colors.textSecondary)
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.vertical, Tokens.Space.xs)
+        .padding(.horizontal, Tokens.Space.s)
+        .frame(minHeight: Tokens.minHit)
+        .contentShape(Rectangle())
     }
 
     private var accessibilityLabel: String {
@@ -292,6 +302,7 @@ extension DayruleTodoRow: Equatable {
             && lhs.isSelected == rhs.isSelected
             && lhs.selecting == rhs.selecting
             && lhs.a11yFocusValue == rhs.a11yFocusValue
+            && (lhs.onChip == nil) == (rhs.onChip == nil)
     }
 }
 

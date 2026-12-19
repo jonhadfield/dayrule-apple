@@ -8,6 +8,14 @@ enum ListChipAction: Equatable, Sendable {
     case reminder
 }
 
+/// Scheduled trailing chip: a sheet, or a month-bucket day that stays on screen.
+enum ScheduledChipRoute: Equatable, Sendable {
+    case sheet(ListChipAction)
+    /// Repeat templates keep the next-occurrence day in month groups; When
+    /// belongs on instances, so the day is a label rather than a sheet.
+    case dayLabel
+}
+
 enum ListChipRouting {
     /// Inbox chips are always deadlines.
     static func inboxDeadline(isOverdue: Bool) -> ListChipAction {
@@ -36,18 +44,19 @@ enum ListChipRouting {
 
     /// Scheduled: reminder clock → Reminder; day / Tonight → When; flag → Deadline.
     /// Reminder beats the month day chip — the section header already names the day.
+    /// Month-bucket templates still show that day as a label.
     static func scheduled(
         showDayChip: Bool,
         isTemplate: Bool,
         tonight: Bool,
         hasReminderClock: Bool,
         hasDeadline: Bool
-    ) -> ListChipAction? {
-        if isTemplate { return nil }
-        if hasReminderClock { return .reminder }
-        if showDayChip { return .when }
-        if tonight { return .when }
-        if hasDeadline { return .deadline }
+    ) -> ScheduledChipRoute? {
+        if isTemplate { return showDayChip ? .dayLabel : nil }
+        if hasReminderClock { return .sheet(.reminder) }
+        if showDayChip { return .sheet(.when) }
+        if tonight { return .sheet(.when) }
+        if hasDeadline { return .sheet(.deadline) }
         return nil
     }
 }
