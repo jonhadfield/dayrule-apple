@@ -1892,7 +1892,8 @@ struct ListsBrowserView: View {
                 TodoRowModel.Chip(
                     label: trailing.label,
                     systemImage: trailing.systemImage,
-                    isOverdue: trailing.isOverdue
+                    isOverdue: trailing.isOverdue,
+                    isInteractive: trailing.action != nil
                 )
             },
             openHint: list == .trash ? nil : (row.isTodo ? "Opens to-do" : "Opens project")

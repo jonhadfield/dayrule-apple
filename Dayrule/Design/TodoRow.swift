@@ -8,6 +8,8 @@ struct TodoRowModel: Equatable {
         var label: String
         var systemImage: String
         var isOverdue: Bool
+        /// False when the chip is a date label and must not open a sheet.
+        var isInteractive: Bool = true
     }
 
     var id: ID
@@ -242,7 +244,7 @@ struct DayruleTodoRow: View {
         // inset pattern as DayruleCheckbox / PaperAddRow).
         let chipHitInset = max(0, (Tokens.minHit - 28) / 2)
         return Group {
-            if let onChip {
+            if chip.isInteractive, let onChip {
                 Button(action: onChip) {
                     chipChrome(chip, colors: colors)
                 }
@@ -302,7 +304,6 @@ extension DayruleTodoRow: Equatable {
             && lhs.isSelected == rhs.isSelected
             && lhs.selecting == rhs.selecting
             && lhs.a11yFocusValue == rhs.a11yFocusValue
-            && (lhs.onChip == nil) == (rhs.onChip == nil)
     }
 }
 
