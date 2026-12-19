@@ -125,6 +125,16 @@ struct DayruleApp: App {
                 }
                 .keyboardShortcut("y", modifiers: [.command, .shift])
                 .disabled(model.phase != .unlocked)
+                Button("New To-Do for Backlog") {
+                    model.requestFocusAdd(.backlog, when: .backlog)
+                }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
+                .disabled(model.phase != .unlocked)
+                Button("New To-Do for Not now") {
+                    model.requestFocusAdd(.backlog, when: .notNow)
+                }
+                .keyboardShortcut("r", modifiers: [.command, .option])
+                .disabled(model.phase != .unlocked)
                 Button("New Project") {
                     model.requestMacChromeAction(.newProject)
                 }

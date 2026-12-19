@@ -206,6 +206,8 @@ final class AppModel {
         case today
         /// Scheduled list — Add defaults to tomorrow when the title has no When.
         case scheduled
+        /// Backlog (phone: Browse → Backlog).
+        case backlog
     }
 
     /// Queued New To-Do focus (list + optional capture When chip).
