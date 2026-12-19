@@ -155,3 +155,18 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         # XCUIApplication is MainActor-isolated on Xcode 16.4; keep tests annotated @MainActor.
         SWIFT_STRICT_CONCURRENCY: complete
+# Unit-test CI omits DayruleUITests so xcodebuild does not compile the UI bundle
+# ( -skip-testing still builds it ). Local / e2e keep the Dayrule scheme.
+schemes:
+  DayruleCI:
+    build:
+      targets:
+        Dayrule: all
+        DayruleTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: false
+      targets:
+        - DayruleTests
