@@ -25,10 +25,8 @@ mkdir -p "$DAYRULE_E2E_OUT"
 
 API_PID=""
 STARTED_API=0
-SIM_BOOT_PID=""
 SIM_UDID_FILE="${DAYRULE_E2E_OUT}/sim.udid"
 SIM_STATUS_FILE="${DAYRULE_E2E_OUT}/sim.status"
-SIM_BOOT_LOG="${DAYRULE_E2E_OUT}/sim-boot.log"
 api_reachable() {
   code=$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 1 "$DAYRULE_API/" 2>/dev/null || true)
   case "$code" in
@@ -41,10 +39,6 @@ cleanup() {
   if [ "$STARTED_API" = 1 ] && [ -n "${API_PID}" ] && kill -0 "$API_PID" 2>/dev/null; then
     kill "$API_PID" 2>/dev/null || true
     wait "$API_PID" 2>/dev/null || true
-  fi
-  if [ -n "${SIM_BOOT_PID}" ] && kill -0 "$SIM_BOOT_PID" 2>/dev/null; then
-    kill "$SIM_BOOT_PID" 2>/dev/null || true
-    wait "$SIM_BOOT_PID" 2>/dev/null || true
   fi
   rm -f /tmp/dayrule-e2e-config.json
 }
@@ -86,13 +80,6 @@ fi
 cd "$ROOT"
 command -v xcodegen >/dev/null && xcodegen generate
 
-# Erase + boot the simulator while the API is already up and SyncE2ETests run.
-echo "==> Boot iOS simulator (overlaps SyncE2ETests)"
-DAYRULE_CI_SIM_UDID_FILE="$SIM_UDID_FILE" \
-DAYRULE_CI_SIM_STATUS_FILE="$SIM_STATUS_FILE" \
-  ./scripts/ci-boot-ios-simulator.sh >"$SIM_BOOT_LOG" 2>&1 &
-SIM_BOOT_PID=$!
-
 python3 - <<'PY'
 import json, os
 with open("/tmp/dayrule-e2e-config.json", "w", encoding="utf-8") as f:
@@ -119,15 +106,12 @@ xcodebuild test \
 # Same erase+boot+bootstatus dance as CI unit tests. Without it, xcodebuild
 # often finishes the SyncUITests compile then hangs until the workflow step
 # timeout (weekly 2026-11-30: ~12m silence after build, orphan xcodebuild).
-if ! wait "$SIM_BOOT_PID"; then
-  echo "simulator boot failed; last log lines:" >&2
-  tail -n 40 "$SIM_BOOT_LOG" >&2 || true
-  exit 1
-fi
-SIM_BOOT_PID=""
-if [ ! -f "$SIM_STATUS_FILE" ] || [ "$(cat "$SIM_STATUS_FILE")" != 0 ]; then
-  echo "simulator boot did not report ready; last log lines:" >&2
-  tail -n 40 "$SIM_BOOT_LOG" >&2 || true
+# Boot after the Mac compile: overlapping them starved CI's 7 GB runner.
+echo "==> Boot iOS simulator"
+if ! DAYRULE_CI_SIM_UDID_FILE="$SIM_UDID_FILE" \
+  DAYRULE_CI_SIM_STATUS_FILE="$SIM_STATUS_FILE" \
+  ./scripts/ci-boot-ios-simulator.sh; then
+  echo "simulator boot failed" >&2
   exit 1
 fi
 UDID=$(cat "$SIM_UDID_FILE")
