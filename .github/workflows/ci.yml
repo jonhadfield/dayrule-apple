@@ -108,7 +108,7 @@ jobs:
           xcodebuild build \
             -project Dayrule.xcodeproj \
             -scheme Dayrule \
-            -destination 'platform=macOS,arch=arm64' \
+            -destination 'platform=macOS' \
             -derivedDataPath .derivedData \
             -clonedSourcePackagesDirPath .derivedData/SourcePackages \
             -disableAutomaticPackageResolution \
