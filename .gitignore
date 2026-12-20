@@ -12,6 +12,8 @@ docs/security-audit-*.md
 **/xcuserdata/
 **/xcodecloud/
 DerivedData/
+.derivedData/
+.spm/
 build/
 .swiftpm/
 .build/

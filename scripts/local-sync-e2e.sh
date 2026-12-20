@@ -25,6 +25,8 @@ mkdir -p "$DAYRULE_E2E_OUT"
 
 API_PID=""
 STARTED_API=0
+SIM_UDID_FILE="${DAYRULE_E2E_OUT}/sim.udid"
+SIM_STATUS_FILE="${DAYRULE_E2E_OUT}/sim.status"
 api_reachable() {
   code=$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 1 "$DAYRULE_API/" 2>/dev/null || true)
   case "$code" in
@@ -91,45 +93,30 @@ with open("/tmp/dayrule-e2e-config.json", "w", encoding="utf-8") as f:
 print("wrote /tmp/dayrule-e2e-config.json")
 PY
 echo "==> SyncE2ETests (macOS)"
+# DayruleCI omits DayruleUITests so the macOS compile does not build the UI bundle.
 xcodebuild test \
   -project Dayrule.xcodeproj \
-  -scheme Dayrule \
+  -scheme DayruleCI \
   -destination 'platform=macOS' \
   -only-testing:DayruleTests/SyncE2ETests \
+  COMPILER_INDEX_STORE_ENABLE=NO \
+  ENABLE_PREVIEWS=NO \
   CODE_SIGNING_ALLOWED=NO
-
-UDID=$(xcrun simctl list devices available -j | python3 -c "
-import json,sys,re
-devices=json.load(sys.stdin)['devices']
-candidates=[]
-for runtime,devs in devices.items():
-  m=re.search(r'iOS[^\d]*(\d+)', runtime)
-  if not m or int(m.group(1)) < 18: continue
-  for d in devs:
-    if d.get('isAvailable') and 'iPhone' in d['name']:
-      score = 0
-      if 'iPhone 16' in d['name']: score += 10
-      if 'Pro' in d['name']: score += 1
-      candidates.append((score, d['udid'], d['name']))
-if not candidates:
-  raise SystemExit('no iPhone simulator on iOS 18+')
-candidates.sort(reverse=True)
-print(candidates[0][1])
-")
-DEST="platform=iOS Simulator,id=$UDID"
-echo "Using simulator $UDID"
 
 # Same erase+boot+bootstatus dance as CI unit tests. Without it, xcodebuild
 # often finishes the SyncUITests compile then hangs until the workflow step
 # timeout (weekly 2026-11-30: ~12m silence after build, orphan xcodebuild).
-boot_sim() {
-  xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true
-  xcrun simctl erase "$UDID"
-  xcrun simctl boot "$UDID"
-  # macOS has no GNU timeout; perl alarm bounds a stuck bootstatus.
-  perl -e 'alarm shift; exec @ARGV' 180 xcrun simctl bootstatus "$UDID" -b
-}
-boot_sim || boot_sim
+# Boot after the Mac compile: overlapping them starved CI's 7 GB runner.
+echo "==> Boot iOS simulator"
+if ! DAYRULE_CI_SIM_UDID_FILE="$SIM_UDID_FILE" \
+  DAYRULE_CI_SIM_STATUS_FILE="$SIM_STATUS_FILE" \
+  ./scripts/ci-boot-ios-simulator.sh; then
+  echo "simulator boot failed" >&2
+  exit 1
+fi
+UDID=$(cat "$SIM_UDID_FILE")
+DEST="platform=iOS Simulator,id=$UDID"
+echo "Using simulator $UDID"
 
 python3 - <<'PY'
 import json, os
@@ -151,5 +138,9 @@ perl -e 'alarm shift; exec @ARGV' 720 xcodebuild test \
   -scheme Dayrule \
   -destination "$DEST" \
   -only-testing:DayruleUITests/SyncUITests \
+  -disableAutomaticPackageResolution \
+  -skipPackageUpdates \
   -test-timeouts-enabled YES \
+  COMPILER_INDEX_STORE_ENABLE=NO \
+  ENABLE_PREVIEWS=NO \
   CODE_SIGNING_ALLOWED=NO
