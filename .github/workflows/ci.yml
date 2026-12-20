@@ -3,6 +3,9 @@ name: CI
 # Cost: macOS minutes dominate. Run only on PRs (not again on main merge),
 # skip docs/version-only diffs, honour ci-skip, and use one macos-15 job
 # (shared setup → Mac build → iOS unit tests). See PLAN decision 65.
+# Wall clock: unit tests use the DayruleCI scheme so UITests are not compiled.
+# Keep simulator boot serial with xcodebuild: overlapping them starved the
+# 7 GB runner and blew the 4m Mac build cap.
 on:
   pull_request:
     paths-ignore:
@@ -20,6 +23,11 @@ on:
 permissions:
   contents: read
 
+env:
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+  HOMEBREW_NO_ANALYTICS: "1"
+
 # Drop superseded runs so a hung macOS job does not keep billing after the
 # next push (web CI does the same). macOS runners are the expensive part.
 concurrency:
@@ -33,9 +41,9 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       !contains(github.event.pull_request.labels.*.name, 'ci-skip')
     runs-on: macos-15
-    # Healthy serial run ~5–8m. Worst-case budget: checkout (3) + six capped
-    # steps (1+1+1+3+3+4=13) + Test iOS (15) ≈ 31m, plus a little runner slack.
-    timeout-minutes: 35
+    # Healthy serial run ~5–8m. Worst-case budget: checkout (3) + capped setup
+    # and builds + Boot iOS (5) + Test iOS (15), plus a little runner slack.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         timeout-minutes: 3
@@ -71,13 +79,28 @@ jobs:
             esac
           done < docs/shared/SHARED.lock
 
+      - name: Restore DerivedData
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            .derivedData
+            ~/Library/Caches/org.swift.swiftpm
+          key: ci-dd-xcode16.4-${{ hashFiles('Dayrule.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
+          restore-keys: |
+            ci-dd-xcode16.4-${{ hashFiles('Dayrule.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
+
       - name: Generate project
         timeout-minutes: 3
         run: brew install xcodegen && xcodegen generate
 
       - name: Resolve packages
         timeout-minutes: 3
-        run: xcodebuild -resolvePackageDependencies -project Dayrule.xcodeproj -scheme Dayrule
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project Dayrule.xcodeproj \
+            -scheme DayruleCI \
+            -derivedDataPath .derivedData \
+            -clonedSourcePackagesDirPath .derivedData/SourcePackages
 
       - name: Build macOS
         timeout-minutes: 4
@@ -86,47 +109,51 @@ jobs:
             -project Dayrule.xcodeproj \
             -scheme Dayrule \
             -destination 'platform=macOS' \
+            -derivedDataPath .derivedData \
+            -clonedSourcePackagesDirPath .derivedData/SourcePackages \
+            -disableAutomaticPackageResolution \
+            -skipPackageUpdates \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            ENABLE_PREVIEWS=NO \
             CODE_SIGNING_ALLOWED=NO
 
-      # Hung simctl/xcodebuild must fail well under the job budget. bootstatus
-      # gets its own wall clock via perl alarm (macOS has no GNU timeout).
+      # Boot only after the Mac compile. The 7 GB runner cannot boot a
+      # simulator and compile at the same time without stalling swiftc.
+      # bootstatus still finishes before xcodebuild test (decision 33).
+      - name: Boot iOS simulator
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          export DAYRULE_CI_SIM_UDID_FILE="$RUNNER_TEMP/dayrule-ci-sim.udid"
+          export DAYRULE_CI_SIM_STATUS_FILE="$RUNNER_TEMP/dayrule-ci-sim.status"
+          ./scripts/ci-boot-ios-simulator.sh
+          echo "DAYRULE_CI_SIM_UDID_FILE=$DAYRULE_CI_SIM_UDID_FILE" >> "$GITHUB_ENV"
+
+      # Hung simctl/xcodebuild must fail well under the job budget.
       - name: Test iOS
-        # Successful runs land around 6–7m. Step may use the full 15m; job
-        # timeout (35m) = checkout + earlier capped steps + this step.
+        # Successful runs land around 6–7m. Step may use the full 15m.
         timeout-minutes: 15
         run: |
           set -euo pipefail
-          UDID=$(xcrun simctl list devices available -j | python3 -c "
-          import json,sys,re
-          devices=json.load(sys.stdin)['devices']
-          # Prefer iPhone 16 on iOS 18+ (deployment target).
-          candidates=[]
-          for runtime,devs in devices.items():
-            m=re.search(r'iOS[^\d]*(\d+)', runtime)
-            if not m or int(m.group(1)) < 18: continue
-            for d in devs:
-              if d.get('isAvailable') and 'iPhone' in d['name']:
-                score = 0
-                if 'iPhone 16' in d['name']: score += 10
-                if 'Pro' in d['name']: score += 1
-                candidates.append((score, d['udid'], d['name']))
-          if not candidates:
-            raise SystemExit('no iPhone simulator on iOS 18+')
-          candidates.sort(reverse=True)
-          print(candidates[0][1])
-          ")
+          UDID="$(cat "$DAYRULE_CI_SIM_UDID_FILE")"
           echo "Using simulator $UDID"
-          # Erase + boot can stall on shared runners; retry once before giving up.
-          boot_sim() {
-            xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true
-            xcrun simctl erase "$UDID"
-            xcrun simctl boot "$UDID"
-            perl -e 'alarm shift; exec @ARGV' 180 xcrun simctl bootstatus "$UDID" -b
-          }
-          boot_sim || boot_sim
           xcodebuild test \
             -project Dayrule.xcodeproj \
-            -scheme Dayrule \
+            -scheme DayruleCI \
             -destination "platform=iOS Simulator,id=$UDID" \
-            -skip-testing:DayruleUITests \
+            -derivedDataPath .derivedData \
+            -clonedSourcePackagesDirPath .derivedData/SourcePackages \
+            -disableAutomaticPackageResolution \
+            -skipPackageUpdates \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            ENABLE_PREVIEWS=NO \
             CODE_SIGNING_ALLOWED=NO
+
+      - name: Save DerivedData
+        if: success()
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            .derivedData
+            ~/Library/Caches/org.swift.swiftpm
+          key: ci-dd-xcode16.4-${{ hashFiles('Dayrule.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}

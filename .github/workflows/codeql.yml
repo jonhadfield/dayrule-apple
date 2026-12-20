@@ -25,6 +25,11 @@ on:
 permissions:
   contents: read
 
+env:
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+  HOMEBREW_NO_ANALYTICS: "1"
+
 concurrency:
   group: codeql-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -71,6 +76,17 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
+      # Source checkouts only — do not restore DerivedData into the tracer.
+      - name: Restore Swift packages
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            .spm
+            ~/Library/Caches/org.swift.swiftpm
+          key: codeql-spm-xcode16.4-${{ hashFiles('Dayrule.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
+          restore-keys: |
+            codeql-spm-xcode16.4-${{ hashFiles('Dayrule.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
+
       - name: Generate project
         timeout-minutes: 3
         run: brew install xcodegen && xcodegen generate
@@ -79,7 +95,11 @@ jobs:
       # burned most of a 10m build budget on the first run.
       - name: Resolve packages
         timeout-minutes: 5
-        run: xcodebuild -resolvePackageDependencies -project Dayrule.xcodeproj -scheme Dayrule
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project Dayrule.xcodeproj \
+            -scheme Dayrule \
+            -clonedSourcePackagesDirPath .spm
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
@@ -94,11 +114,21 @@ jobs:
             -project Dayrule.xcodeproj \
             -scheme Dayrule \
             -destination 'platform=macOS' \
+            -clonedSourcePackagesDirPath .spm \
             -disableAutomaticPackageResolution \
             -skipPackageUpdates \
             ARCHS=arm64 \
             ONLY_ACTIVE_ARCH=YES \
             CODE_SIGNING_ALLOWED=NO
+
+      - name: Save Swift packages
+        if: success()
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            .spm
+            ~/Library/Caches/org.swift.swiftpm
+          key: codeql-spm-xcode16.4-${{ hashFiles('Dayrule.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
 
       - name: Perform CodeQL analysis
         uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
