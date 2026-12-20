@@ -140,13 +140,16 @@ struct DayruleSheet<Content: View>: View {
                 #if os(iOS)
                 .toolbar { toolbarContent }
                 #endif
-                .confirmationDialog(
+                // iOS 26 hides `.cancel` on confirmationDialogs; an alert keeps
+                // Keep Editing visible beside Discard Changes.
+                .alert(
                     "Discard changes?",
-                    isPresented: $confirmingDiscard,
-                    titleVisibility: .visible
+                    isPresented: $confirmingDiscard
                 ) {
-                    Button("Discard Changes", role: .destructive) { dismiss() }
                     Button("Keep Editing", role: .cancel) {}
+                        .accessibilityIdentifier("sheet.discard.keepEditing")
+                    Button("Discard Changes", role: .destructive) { dismiss() }
+                        .accessibilityIdentifier("sheet.discard.confirm")
                 }
         }
         .tint(colors.accent)
@@ -295,6 +298,12 @@ extension View {
             .listRowSeparator(.hidden)
             .listSectionSeparator(.hidden)
             .foregroundStyle(colors.text)
+            #if os(macOS)
+            // Plain sheet Lists ignore useful leading insets and already sit
+            // ~8.5pt in. Extra pad lands rows on the Settings title ink.
+            .padding(.horizontal, Tokens.macSheetRowLeading)
+            .listRowInsets(EdgeInsets())
+            #endif
     }
 
     /// Mac Forms default to the multi-column layout in wide sheets; paper

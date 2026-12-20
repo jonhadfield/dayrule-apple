@@ -82,6 +82,10 @@ struct RowAction {
             labels.append("Up")
         case "Move down":
             labels.append("Down")
+        case "Send to top":
+            labels.append(contentsOf: ["Top", "Move to top"])
+        case "Send to bottom":
+            labels.append(contentsOf: ["Bottom", "Move to bottom"])
         case "Select":
             labels.append(contentsOf: ["Select to-do", "Multi-select"])
         case "Restore":

@@ -70,13 +70,16 @@ struct HeadingSheetView: View {
                 }
             }
             .dayruleMacFormStyle()
-            .confirmationDialog(
+            // iOS 26 hides `.cancel` on confirmationDialogs; an alert keeps
+            // Cancel visible beside Delete Heading.
+            .alert(
                 "Delete heading?",
-                isPresented: $confirmingDelete,
-                titleVisibility: .visible
+                isPresented: $confirmingDelete
             ) {
-                Button("Delete Heading", role: .destructive, action: deleteHeading)
                 Button("Cancel", role: .cancel) {}
+                    .accessibilityIdentifier("heading.delete.cancel")
+                Button("Delete Heading", role: .destructive, action: deleteHeading)
+                    .accessibilityIdentifier("heading.delete.confirm")
             } message: {
                 Text("Its to-dos stay in the project.")
             }

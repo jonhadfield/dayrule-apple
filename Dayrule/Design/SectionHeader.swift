@@ -68,15 +68,16 @@ struct DayruleSectionHeader: View {
     }
 
     private func pageChrome(_ row: some View, colors: DayruleColors) -> some View {
-        // Mac reading margin is applied to the List container; keep header rail
-        // at `rowInset` so it matches `RuledRow`.
+        // Mac lists stay unpadded; keep header rail at `rowInset` so it matches
+        // `RuledRow`.
         chrome(row, colors: colors, inset: Tokens.rowInset)
     }
 
     private func sheetChrome(_ row: some View, colors: DayruleColors) -> some View {
-        // Match `DayruleSheetHeader`. On macOS, Section headers already get a
-        // system leading inset — extra padding here made chapter titles sit
-        // further in than the rows (decision 58).
+        // Match `DayruleSheetHeader`. On macOS, Section headers already share
+        // the sheet List’s system inset; extra padding here sat chapter titles
+        // further in than the rows (decision 58). Row pad lives on
+        // `dayruleSheetRow`.
         chrome(row, colors: colors, inset: Tokens.sheetInset)
     }
 
@@ -177,6 +178,8 @@ struct DayruleFormSection<Content: View, Header: View, Footer: View>: View {
                     .listRowSeparator(.hidden)
                     .padding(.top, Tokens.Space.xs)
                     .padding(.bottom, Tokens.Space.s)
+                    .padding(.horizontal, Tokens.macSheetRowLeading)
+                    .listRowInsets(EdgeInsets())
             }
         } header: {
             header

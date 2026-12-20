@@ -109,6 +109,51 @@ extension EnvironmentValues {
     }
 }
 
+/// Horizontal inset for chrome that sits outside a list (title, Add, banner,
+/// selection). iOS lists already take `dayruleReadingMargin` via
+/// `contentMargins`; this adds the same margin so chrome stays on the reading
+/// column. iPad regular lists also add `iosRegularListSystemLeading`. Mac
+/// chrome uses the base inset only; the detail column itself is centred with
+/// `dayruleMacReadingColumn`.
+private struct DayruleListChromePadding: ViewModifier {
+    var base: CGFloat
+    @Environment(\.dayruleReadingMargin) private var readingMargin
+    #if !os(macOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
+
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        content.padding(.horizontal, base)
+        #else
+        let extra = horizontalSizeClass == .regular
+            ? Tokens.iosRegularListSystemLeading
+            : 0
+        content.padding(.horizontal, base + extra + readingMargin)
+        #endif
+    }
+}
+
+extension View {
+    func dayruleListChromePadding(_ base: CGFloat) -> some View {
+        modifier(DayruleListChromePadding(base: base))
+    }
+
+    /// Centres a Mac detail column in `readingMaxWidth`. Applied outside the
+    /// list so title, rows, Add, and banner move together — padding the List
+    /// alone shifted chrome without moving AppKit rows.
+    @ViewBuilder
+    func dayruleMacReadingColumn(_ margin: CGFloat, fill: Color) -> some View {
+        #if os(macOS)
+        self
+            .padding(.horizontal, margin)
+            .background(fill)
+        #else
+        self
+        #endif
+    }
+}
+
 /// Type roles (PLAN §6.2). List row/link titles use 16pt (+ iOS text-size bump)
 /// except at accessibility Dynamic Type sizes, which use scalable body.
 /// Fixed-size roles also honour system Bold Text via `legibilityWeight` in the

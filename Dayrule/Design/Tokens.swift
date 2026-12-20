@@ -61,14 +61,48 @@ enum Tokens {
     static let macBottomChromeHeight: CGFloat = 48
     /// Settings / sheet chapter titles (decision 58 Mac rail; PLAN decision 68).
     static let sheetInset: CGFloat = 20
+    /// Mac sheet `List` already insets rows. HEAD measure: Appearance at 8.5pt,
+    /// Settings title at 21pt. Extra pad lands rows on the title ink.
+    #if os(macOS)
+    static let macSheetListSystemLeading: CGFloat = 8.5
+    static var macSheetRowLeading: CGFloat { 21 - macSheetListSystemLeading }
+    #else
+    static let macSheetListSystemLeading: CGFloat = 0
+    static var macSheetRowLeading: CGFloat { 0 }
+    #endif
+    /// Sidebar New List footer leading; lands the plus on the Inbox / Today
+    /// icon rail. iPad needed 30pt (`sheetInset` was 10pt short). Mac lists
+    /// start further in, so 20pt matches the pre-fix 12pt miss from `Space.s`.
+    static var sidebarFooterLeading: CGFloat {
+        #if os(macOS)
+        20
+        #else
+        30
+        #endif
+    }
+    /// Reserved New List icon column so the narrower plus shares the sidebar
+    /// title rail. iPad measured 28pt; Mac keeps the Label’s own icon width.
+    static var sidebarFooterIconColumn: CGFloat? {
+        #if os(macOS)
+        nil
+        #else
+        28
+        #endif
+    }
     /// AppKit plain `List` leading bias vs chrome drawn outside the table (Mac).
-    /// iOS lists have no extra system inset, so chrome and rows share `rowInset`.
+    /// Phone compact lists have no extra system inset, so chrome and rows share
+    /// `rowInset`. iPad regular plain Lists sit 4pt further in (iOS 26 measure).
     #if os(macOS)
     /// Tuned so pinned Add’s disc shares the checkbox column centre (system
     /// table inset + `rowInset`), measured against Mac plain Lists.
     static let macListSystemLeading: CGFloat = 30
+    static let iosRegularListSystemLeading: CGFloat = 0
     #else
     static let macListSystemLeading: CGFloat = 0
+    /// Extra leading inside iPad regular `List` rows versus chrome drawn
+    /// outside the table. Applied by `dayruleListChromePadding` when the
+    /// horizontal size class is regular.
+    static let iosRegularListSystemLeading: CGFloat = 4
     #endif
     /// Horizontal inset for pinned Add / selection chrome so the leading mark
     /// column (centre) lines up with checkboxes inside the list.
@@ -76,6 +110,27 @@ enum Tokens {
     /// Offset from the leading-slot rail to the checkbox circle’s left edge
     /// (20pt mark centred in `rowLeadingSlot`).
     static var listMarkCircleLeading: CGFloat { (rowLeadingSlot - 20) / 2 }
+    /// Leading inset that centres pinned Add’s disc on the checkbox.
+    /// Mac overlay / safe-area origin already includes the plain-list system
+    /// leading, so chrome only needs `Space.s`.
+    static var pageChromeLeading: CGFloat {
+        #if os(macOS)
+        Space.s
+        #else
+        listChromeInset
+        #endif
+    }
+    /// Leading inset that puts page titles and the sync banner on the
+    /// checkbox circle’s left edge (`pageChromeLeading` + mark pad).
+    static var pageMarkLeading: CGFloat { pageChromeLeading + listMarkCircleLeading }
+    /// iPhone navigation toolbar places the 30pt lock at 23pt. Offset it so the
+    /// circle centre sits on the checkbox / Add disc centre. iPad lock sits
+    /// trailing.
+    #if os(iOS)
+    static let iosCompactLockLeadingNudge: CGFloat = -10
+    #else
+    static let iosCompactLockLeadingNudge: CGFloat = 0
+    #endif
     /// Leading spacer width for Scheduled day numbers inside Mac plain Lists.
     /// Those flat headers ignore `listRowInsets` / padding / `Color.clear`; a
     /// figure-space `frame` of this width lands digit ink on the circle edge
@@ -92,6 +147,10 @@ enum Tokens {
     /// Leading mark column — was 28; tightened so the checkbox no longer
     /// forces ~2pt of air above/below a single-line title.
     static let rowLeadingSlot: CGFloat = 24
+    /// Phone tab icon slot. `sun.max` is taller than tray / calendar / folder,
+    /// so a shared height keeps Inbox, Today, Scheduled, and Browse labels on
+    /// one baseline.
+    static let phoneTabIconSlot: CGFloat = 20
     /// Web desktop / Mac / iPad regular — matches the phone tighten.
     static let rowHeightDesktop: CGFloat = 26
     /// Prefer `rowMinHeight(dense:)` / `RuledRow` (reads `dayruleDenseLayout`).

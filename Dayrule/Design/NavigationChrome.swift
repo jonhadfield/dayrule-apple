@@ -97,7 +97,7 @@ struct DayrulePageTitle: View {
 
     var body: some View {
         let colors = DayruleColors.resolve(colorScheme: colorScheme, contrast: colorSchemeContrast, reduceTransparency: reduceTransparency)
-        DayrulePageTitleChrome {
+        DayrulePageTitleChrome(leading: titleChromeLeading) {
             Group {
                 if dynamicTypeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: Tokens.Space.s) {
@@ -114,12 +114,27 @@ struct DayrulePageTitle: View {
         }
     }
 
+    /// Icon titles share the checkbox leading slot so the glyph centre sits on
+    /// the mark column. Text-only titles stay on the checkbox circle’s left edge.
+    private var titleChromeLeading: CGFloat {
+        #if os(iOS)
+        systemImage == nil ? Tokens.pageMarkLeading : Tokens.pageChromeLeading
+        #else
+        Tokens.pageMarkLeading
+        #endif
+    }
+
     @ViewBuilder
     private func pageTitleIcon(_ colors: DayruleColors) -> some View {
         if let systemImage {
             Image(systemName: systemImage)
                 .font(.title.weight(.semibold))
                 .foregroundStyle(iconTint ?? colors.text)
+                #if os(iOS)
+                // Same slot as `DayruleCheckbox` / web `RowLeading`: centre the
+                // list glyph on the checkbox, even when the SF Symbol is wider.
+                .frame(width: Tokens.rowLeadingSlot, alignment: .center)
+                #endif
                 .accessibilityHidden(true)
         }
     }
@@ -167,6 +182,7 @@ struct DayruleEditablePageTitle: View {
 }
 
 private struct DayrulePageTitleChrome<Content: View>: View {
+    var leading: CGFloat = Tokens.pageMarkLeading
     @ViewBuilder var content: Content
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
@@ -184,17 +200,17 @@ private struct DayrulePageTitleChrome<Content: View>: View {
             colors.hairline.frame(height: 1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        // Leading edge of the title = left edge of the checkbox circles below.
-        // Overlay chrome sits in the list’s bounds; Mac plain Lists already
-        // include the system leading in that origin.
+        // Icon titles use the leading-slot rail so the glyph centre matches the
+        // checkbox. Text-only titles stay on the circle’s left edge. Overlay
+        // chrome sits in the list’s bounds; Mac plain Lists already include the
+        // system leading in that origin. iOS also adds the reading-column
+        // margin so wide windows keep title and rows together.
+        .dayruleListChromePadding(leading)
         #if os(macOS)
-        .padding(.horizontal, Tokens.Space.m)
         // Dense sidebar rows pad glyphs below the selection wash; match that
         // inset so Fraunces caps line up with Inbox/Today *text*, not the bar.
         .padding(.top, Tokens.Space.s - Tokens.Space.xxs)
         #else
-        // Same leading as checkbox column (mark circle left edge).
-        .padding(.horizontal, Tokens.listChromeInset + Tokens.listMarkCircleLeading)
         // A few points under the compact toolbar (was `s − xxs`).
         .padding(.top, Tokens.Space.xs)
         #endif

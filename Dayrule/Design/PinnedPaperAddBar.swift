@@ -52,14 +52,11 @@ struct PinnedPaperAddBar: View {
         .dayruleAnimation(Motion.quick, value: showWhenChips)
         // `RuledRow.listRowInsets` are no-ops outside a List — restore chrome
         // inset so the disc lines up with checkboxes (decision 19 / 68).
-        // Mac: safeAreaInset origin already includes list system leading; `s`
-        // centres the disc on the checkbox (title uses `m` for circle-left ink).
+        // Title / banner use `pageMarkLeading` (chrome + circle-left pad).
+        .dayruleListChromePadding(Tokens.pageChromeLeading)
         #if os(macOS)
-        .padding(.horizontal, Tokens.Space.s)
         // Idle height matches the New List footer; chips grow the shelf.
         .frame(minHeight: Tokens.macBottomChromeHeight, alignment: .bottom)
-        #else
-        .padding(.horizontal, Tokens.listChromeInset)
         #endif
         // Sidebar-tinted shelf — the list’s last hairline is the only rule above
         // Add (a second top hairline stacked as a double line; decision 64 / 71).

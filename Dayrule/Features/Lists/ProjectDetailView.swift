@@ -133,12 +133,12 @@ struct ProjectDetailView: View {
         .background(colors.bg)
         .navigationTitle(title)
         .dayruleListNavChrome(colors: colors)
+        #if !os(macOS)
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.width
         } action: { width in
             detailWidth = width
         }
-        #if !os(macOS)
         .contentMargins(.horizontal, readingMargin, for: .scrollContent)
         #endif
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -165,6 +165,15 @@ struct ProjectDetailView: View {
             focused: $titleFocused
         )
         .environment(\.dayruleReadingMargin, readingMargin)
+        #if os(macOS)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { width in
+            detailWidth = width
+        }
+        .dayruleMacReadingColumn(readingMargin, fill: colors.bg)
+        #endif
         .onAppear {
             if (view?.project.title ?? "").isEmpty {
                 titleFocused = true
@@ -480,7 +489,7 @@ struct ProjectDetailView: View {
         colors: DayruleColors,
         peers: [ID]
     ) -> some View {
-        todoRow(todo, ctx: ctx, colors: colors)
+        todoRow(todo, ctx: ctx, colors: colors, peers: peers)
             .draggable(todo.id) {
                 Text(todo.title.isEmpty ? "Untitled" : todo.title)
                     .dayruleRowTitle()
@@ -495,25 +504,36 @@ struct ProjectDetailView: View {
             }
     }
 
-    @ViewBuilder
-    private func todoRow(_ todo: Todo, ctx: Lists.Context, colors: DayruleColors) -> some View {
+    private func todoRow(
+        _ todo: Todo,
+        ctx: Lists.Context,
+        colors: DayruleColors,
+        peers: [ID]
+    ) -> some View {
         let title = todo.title.isEmpty ? "Untitled" : todo.title
-        DayruleTodoRow(
+        var actions: [RowAction] = [
+            RowAction(name: "When…") { presentWhen(ids: [todo.id]) },
+            RowAction(name: "Deadline…") { presentDeadline(ids: [todo.id]) },
+            RowAction(name: "Tags…") { presentTags(ids: [todo.id]) },
+            RowAction(name: "Move…") { presentMove(ids: [todo.id]) },
+            RowAction(name: "Repeat…") { presentRepeat(todoId: todo.id) },
+            RowAction(name: "Reminder…") { presentReminder(todoId: todo.id) },
+            RowAction(name: "Move up") { moveTodo(todo.id, dir: -1, peers: peers) },
+            RowAction(name: "Move down") { moveTodo(todo.id, dir: 1, peers: peers) },
+        ]
+        if peers.count > 1 {
+            actions += [
+                RowAction(name: "Send to top") { sendTodo(todo.id, to: .top, peers: peers) },
+                RowAction(name: "Send to bottom") { sendTodo(todo.id, to: .bottom, peers: peers) },
+            ]
+        }
+        actions.append(RowAction(name: "Trash") { trash(todo.id, title: title) })
+        return DayruleTodoRow(
             model: rowModel(todo, title: title, ctx: ctx),
             identifier: "project.todo.\(todo.id)",
             onToggle: { toggleComplete(todo.id, title: title) },
             onOpen: { presentEditor(id: todo.id) },
-            accessibilityActions: [
-                RowAction(name: "When…") { presentWhen(ids: [todo.id]) },
-                RowAction(name: "Deadline…") { presentDeadline(ids: [todo.id]) },
-                RowAction(name: "Tags…") { presentTags(ids: [todo.id]) },
-                RowAction(name: "Move…") { presentMove(ids: [todo.id]) },
-                RowAction(name: "Repeat…") { presentRepeat(todoId: todo.id) },
-                RowAction(name: "Reminder…") { presentReminder(todoId: todo.id) },
-                RowAction(name: "Move up") { moveTodo(todo.id, dir: -1, peers: peersForTodo(todo.id)) },
-                RowAction(name: "Move down") { moveTodo(todo.id, dir: 1, peers: peersForTodo(todo.id)) },
-                RowAction(name: "Trash") { trash(todo.id, title: title) },
-            ],
+            accessibilityActions: actions,
             a11yFocus: $a11yFocus,
             a11yFocusValue: a11yFocus
         )
@@ -551,6 +571,20 @@ struct ProjectDetailView: View {
                 }
                 Button { presentReminder(todoId: todo.id) } label: {
                     Label("Reminder…", systemImage: "bell")
+                }
+            }
+            if peers.count > 1 {
+                Section {
+                    Button { sendTodo(todo.id, to: .top, peers: peers) } label: {
+                        Label("Send to top", systemImage: "arrow.up.to.line")
+                    }
+                    .disabled(peers.first == todo.id)
+                    .accessibilityIdentifier("todo.sendToTop")
+                    Button { sendTodo(todo.id, to: .bottom, peers: peers) } label: {
+                        Label("Send to bottom", systemImage: "arrow.down.to.line")
+                    }
+                    .disabled(peers.last == todo.id)
+                    .accessibilityIdentifier("todo.sendToBottom")
                 }
             }
             Section {
@@ -629,6 +663,12 @@ struct ProjectDetailView: View {
             return group.todos.map(\.id)
         }
         return []
+    }
+
+    private func sendTodo(_ id: ID, to edge: ListReorder.ListEdge, peers: [ID]) {
+        guard let neighbours = ListReorder.neighbours(peers: peers, id: id, to: edge)
+        else { return }
+        applyTodoReorder(id: id, before: neighbours.before, after: neighbours.after)
     }
 
     private func moveTodo(_ id: ID, dir: Int, peers: [ID]) {
