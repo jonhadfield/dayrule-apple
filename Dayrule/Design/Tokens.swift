@@ -147,6 +147,10 @@ enum Tokens {
     /// Leading mark column — was 28; tightened so the checkbox no longer
     /// forces ~2pt of air above/below a single-line title.
     static let rowLeadingSlot: CGFloat = 24
+    /// Phone tab icon slot. `sun.max` is taller than tray / calendar / folder,
+    /// so a shared height keeps Inbox, Today, Scheduled, and Browse labels on
+    /// one baseline.
+    static let phoneTabIconSlot: CGFloat = 20
     /// Web desktop / Mac / iPad regular — matches the phone tighten.
     static let rowHeightDesktop: CGFloat = 26
     /// Prefer `rowMinHeight(dense:)` / `RuledRow` (reads `dayruleDenseLayout`).

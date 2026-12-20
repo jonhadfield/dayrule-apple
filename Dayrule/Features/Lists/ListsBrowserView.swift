@@ -129,6 +129,7 @@ struct ListsBrowserView: View {
     @State private var cachedDoneCount = 0
     @ScaledMetric(relativeTo: .body) private var browseIconWidth: CGFloat = 22
     @ScaledMetric(relativeTo: .caption2) private var phoneTabMinHeight: CGFloat = Tokens.minHit
+    @ScaledMetric(relativeTo: .body) private var phoneTabIconSlot: CGFloat = Tokens.phoneTabIconSlot
     @Environment(\.dayruleTextSizeBump) private var textBump
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -596,6 +597,7 @@ struct ListsBrowserView: View {
                         if !dynamicTypeSize.isAccessibilitySize {
                             Image(systemName: tab.systemImage)
                                 .symbolVariant(selected ? .fill : .none)
+                                .frame(height: phoneTabIconSlot, alignment: .center)
                                 .accessibilityHidden(true)
                         }
                         Text(tab.title)
@@ -1565,12 +1567,16 @@ struct ListsBrowserView: View {
             }
             .dayruleHideToolbarGlass()
         }
-        .confirmationDialog(
+        // iOS 26 hides `.cancel` on confirmationDialogs; an alert keeps
+        // Cancel visible beside Empty Trash.
+        .alert(
             "Empty Trash?",
-            isPresented: $confirmEmptyTrash,
-            titleVisibility: .visible
+            isPresented: $confirmEmptyTrash
         ) {
+            Button("Cancel", role: .cancel) {}
+                .accessibilityIdentifier("list.emptyTrash.cancel")
             Button("Empty Trash", role: .destructive) { emptyTrash() }
+                .accessibilityIdentifier("list.emptyTrash.confirm")
         } message: {
             Text("Deletes ^[\(trashCount) item](inflect: true) for good. You can’t undo this after you leave Trash.")
         }

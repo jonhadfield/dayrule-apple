@@ -63,6 +63,7 @@ struct DesignSystemTests {
         #expect(Tokens.rowHeightDesktop == 26)
         #expect(Tokens.rowHeightPhone == 24)
         #expect(Tokens.rowLeadingSlot == 24)
+        #expect(Tokens.phoneTabIconSlot == 20)
         #expect(Tokens.rowVerticalPadding == 0)
         #expect(Tokens.rowMinHeight(dense: false, textBump: 2) == Tokens.rowHeightPhone + 2)
     }

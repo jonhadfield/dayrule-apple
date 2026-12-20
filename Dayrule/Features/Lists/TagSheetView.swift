@@ -125,16 +125,19 @@ struct TagSheetView: View {
             } message: {
                 Text("Change the name for everyone who uses this tag.")
             }
-            .confirmationDialog(
+            // iOS 26 hides `.cancel` on confirmationDialogs; an alert keeps
+            // Cancel visible beside Delete Tag.
+            .alert(
                 deleteDialogTitle,
                 isPresented: Binding(
                     get: { deleteTarget != nil },
                     set: { if !$0 { deleteTarget = nil } }
-                ),
-                titleVisibility: .visible
+                )
             ) {
-                Button("Delete Tag", role: .destructive, action: commitDelete)
                 Button("Cancel", role: .cancel) { deleteTarget = nil }
+                    .accessibilityIdentifier("tags.delete.cancel")
+                Button("Delete Tag", role: .destructive, action: commitDelete)
+                    .accessibilityIdentifier("tags.delete.confirm")
             } message: {
                 Text("Removes it from every to-do, project and area. Child tags go too.")
             }
