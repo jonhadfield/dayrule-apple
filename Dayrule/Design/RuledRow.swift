@@ -49,7 +49,7 @@ struct RuledRow<Content: View>: View {
     var body: some View {
         let colors = DayruleColors.resolve(colorScheme: colorScheme, contrast: colorSchemeContrast, reduceTransparency: reduceTransparency)
         // Padding sits inside the min height, so a single-line row is exactly `rowHeight`.
-        // Reading-column margin is applied outside the List on Mac (padding) /
+        // Reading-column margin is applied to the whole Mac detail column /
         // via `contentMargins` on iOS — keep row insets at `rowInset` only.
         content()
             .padding(.vertical, Tokens.rowVerticalPadding)

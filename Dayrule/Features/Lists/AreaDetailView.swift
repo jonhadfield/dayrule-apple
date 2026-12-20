@@ -98,12 +98,12 @@ struct AreaDetailView: View {
         .background(colors.bg)
         .navigationTitle(title)
         .dayruleListNavChrome(colors: colors)
+        #if !os(macOS)
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.width
         } action: { width in
             detailWidth = width
         }
-        #if !os(macOS)
         .contentMargins(.horizontal, readingMargin, for: .scrollContent)
         #endif
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -126,6 +126,15 @@ struct AreaDetailView: View {
             focused: $titleFocused
         )
         .environment(\.dayruleReadingMargin, readingMargin)
+        #if os(macOS)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { width in
+            detailWidth = width
+        }
+        .dayruleMacReadingColumn(readingMargin, fill: colors.bg)
+        #endif
         .onAppear {
             if (view?.area.title ?? "").isEmpty {
                 titleFocused = true

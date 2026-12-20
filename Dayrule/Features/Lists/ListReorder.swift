@@ -54,6 +54,29 @@ enum ListReorder {
         list == .today ? .todayOrder : .order
     }
 
+    enum ListEdge: Sendable {
+        case top
+        case bottom
+    }
+
+    /// Neighbours after sending `id` to the first or last place in `peers`.
+    /// `nil` when the item is missing, alone, or already at that edge.
+    static func neighbours(
+        peers: [ID],
+        id: ID,
+        to edge: ListEdge
+    ) -> (before: ID?, after: ID?)? {
+        guard peers.count > 1, let index = peers.firstIndex(of: id) else { return nil }
+        switch edge {
+        case .top:
+            guard index != 0 else { return nil }
+            return (before: nil, after: peers.first)
+        case .bottom:
+            guard index != peers.count - 1 else { return nil }
+            return (before: peers.last, after: nil)
+        }
+    }
+
     /// Lists that support in-list drag reorder (not Done / Trash / Scheduled groups).
     static func allowsDrag(in list: ListName) -> Bool {
         switch list {

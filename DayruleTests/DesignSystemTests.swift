@@ -67,6 +67,35 @@ struct DesignSystemTests {
         #expect(Tokens.rowMinHeight(dense: false, textBump: 2) == Tokens.rowHeightPhone + 2)
     }
 
+    @Test("page title and banner leading sit on the checkbox circle’s left edge")
+    func pageMarkLeadingMatchesCheckboxCircle() {
+        #expect(Tokens.listMarkCircleLeading == 2)
+        #expect(Tokens.pageMarkLeading == Tokens.pageChromeLeading + Tokens.listMarkCircleLeading)
+        #if os(macOS)
+        #expect(Tokens.pageChromeLeading == Tokens.Space.s)
+        #expect(Tokens.pageMarkLeading == 10)
+        #expect(Tokens.iosRegularListSystemLeading == 0)
+        #expect(Tokens.iosCompactLockLeadingNudge == 0)
+        #expect(Tokens.macSheetListSystemLeading == 8.5)
+        #expect(Tokens.macSheetRowLeading == 12.5)
+        #else
+        #expect(Tokens.pageChromeLeading == Tokens.listChromeInset)
+        #expect(Tokens.pageMarkLeading == Tokens.rowInset + Tokens.listMarkCircleLeading)
+        #expect(Tokens.iosRegularListSystemLeading == 4)
+        #expect(Tokens.iosCompactLockLeadingNudge == -10)
+        #endif
+        #expect(Tokens.readingMargin(width: 1032, compact: false) == 156)
+        #expect(Tokens.readingMargin(width: 1032, compact: true) == 0)
+        #expect(Tokens.readingMargin(width: 402, compact: false) == 0)
+        #if os(macOS)
+        #expect(Tokens.sidebarFooterLeading == 20)
+        #expect(Tokens.sidebarFooterIconColumn == nil)
+        #else
+        #expect(Tokens.sidebarFooterLeading == 30)
+        #expect(Tokens.sidebarFooterIconColumn == 28)
+        #endif
+    }
+
     @Test("iOS text size bumps are Small 0 / Medium 1 / Large 2")
     func textSizePreferenceBumps() {
         #expect(TextSizePreference.small.pointBump == 0)

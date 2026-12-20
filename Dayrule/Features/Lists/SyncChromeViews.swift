@@ -84,7 +84,7 @@ struct SyncSignInBannerInset<Banner: View>: ViewModifier {
         if isPresented {
             content.safeAreaInset(edge: .top, spacing: 0) {
                 banner()
-                    .padding(.horizontal, Tokens.Space.m)
+                    .dayruleListChromePadding(Tokens.pageMarkLeading)
                     .padding(.vertical, Tokens.Space.s)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(colors.sidebar)

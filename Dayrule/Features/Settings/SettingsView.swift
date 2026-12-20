@@ -131,14 +131,16 @@ struct SettingsView: View {
             ) { result in
                 importFile(result)
             }
-            .confirmationDialog(
+            // iOS 26 hides `.cancel` on confirmationDialogs; an alert keeps
+            // Cancel visible beside Sign Out.
+            .alert(
                 "Sign out of Dayrule?",
-                isPresented: $confirmingSignOut,
-                titleVisibility: .visible
+                isPresented: $confirmingSignOut
             ) {
+                Button("Cancel", role: .cancel) {}
+                    .accessibilityIdentifier("settings.signOut.cancel")
                 Button("Sign Out", role: .destructive) { model.signOut() }
                     .accessibilityIdentifier("settings.signOut.confirm")
-                Button("Cancel", role: .cancel) {}
             } message: {
                 Text(signOutMessage)
             }

@@ -138,6 +138,14 @@ struct ListsBrowserView: View {
 
     private var activeList: ListName { selection ?? .inbox }
     private var isCompact: Bool { horizontalSizeClass == .compact }
+    /// iPhone lock is the leading toolbar glyph; iPad lock sits on the trailing side.
+    private var phoneLockLeadingNudge: CGFloat {
+        #if os(iOS)
+        UIDevice.current.userInterfaceIdiom == .phone ? Tokens.iosCompactLockLeadingNudge : 0
+        #else
+        0
+        #endif
+    }
 
     var body: some View {
         // Split the modifier chain so the type checker can finish (CI Release).
@@ -795,6 +803,11 @@ struct ListsBrowserView: View {
                 DayruleToolbarGlyph(systemImage: "lock")
             }
             .buttonStyle(.plain)
+            #if os(iOS)
+            // Phone lock is leading. Toolbar padding only moved half the
+            // requested inset, so offset the circle onto the list mark centre.
+            .offset(x: phoneLockLeadingNudge)
+            #endif
             .help("Lock (⇧⌘L)")
             .accessibilityLabel("Lock")
             .accessibilityInputLabels(["Lock", "Lock Dayrule", "Lock app"])
@@ -885,9 +898,10 @@ struct ListsBrowserView: View {
                 SyncStatusChrome(model: model, compact: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            // Leading matches the selection-bar gutter; trailing matches the
-            // sidebar badge column (plain List trailing inset ≈ rowInset).
-            .padding(.leading, Tokens.Space.s)
+            // Trailing matches the sidebar badge column (plain List trailing
+            // inset ≈ rowInset). Footer leading puts the plus on the Inbox /
+            // Today icon rail.
+            .padding(.leading, Tokens.sidebarFooterLeading)
             .padding(.trailing, Tokens.rowInset)
             .frame(height: Tokens.macBottomChromeHeight)
             .background(colors.sidebar)
@@ -906,6 +920,8 @@ struct ListsBrowserView: View {
     private func phoneBrowseRows(colors: DayruleColors) -> some View {
         if model.needsServerSignIn {
             syncSignInBanner(colors: colors)
+                .dayruleListChromePadding(Tokens.pageMarkLeading)
+                .listRowInsets(EdgeInsets())
                 .listRowBackground(colors.bg)
                 .listRowSeparator(.hidden)
         } else {
@@ -1369,13 +1385,16 @@ struct ListsBrowserView: View {
         @State private var hovering = false
 
         var body: some View {
-            HStack(spacing: Tokens.Space.s) {
-                Image(systemName: "plus")
-                    .dayruleRowTitle()
-                    .frame(width: 18, alignment: .center)
-                    .accessibilityHidden(true)
+            Label {
                 Text("New List")
                     .dayruleRowTitle()
+            } icon: {
+                Image(systemName: "plus")
+                    .dayruleRowTitle()
+                    // Match the sidebar Label icon column so “New List” shares
+                    // the Inbox / Today title rail (plus is narrower than tray).
+                    .frame(width: Tokens.sidebarFooterIconColumn, alignment: .center)
+                    .accessibilityHidden(true)
             }
             .foregroundStyle(colors.textSecondary)
             .padding(.vertical, Tokens.Space.xs)
@@ -1469,15 +1488,17 @@ struct ListsBrowserView: View {
         .dayruleListNavChrome(colors: colors)
         .scrollContentBackground(.hidden)
         .background(colors.bg)
+        #if !os(macOS)
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.width
         } action: { width in
             detailWidth = width
         }
+        #endif
         // Mac plain Lists ignore scroll `contentMargins`, and `.padding` on the
-        // List shifts safeAreaInset chrome (title / Add) without moving rows —
-        // that desynced the title from the checkbox column. Leave Mac lists
-        // unpadded; chrome uses `listChromeInset` alone.
+        // List alone shifts chrome without moving rows. iOS insets scroll
+        // content here; chrome reads `dayruleReadingMargin`. Mac lists stay
+        // unpadded so title and checkbox columns remain locked.
         #if !os(macOS)
         .contentMargins(.horizontal, readingMargin, for: .scrollContent)
         #endif
@@ -1523,6 +1544,17 @@ struct ListsBrowserView: View {
         )
         // After title / Add / banner insets so they inherit the reading column.
         .environment(\.dayruleReadingMargin, readingMargin)
+        #if os(macOS)
+        // Measure the unpadded detail pane, then inset the whole column so
+        // title, rows, Add, and banner stay locked (decision 68).
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { width in
+            detailWidth = width
+        }
+        .dayruleMacReadingColumn(readingMargin, fill: colors.bg)
+        #endif
         .toolbar {
             // Pushed Browse destinations replace the tab-root toolbar — repeat chrome.
             if isCompact, !phonePath.isEmpty {
@@ -1925,6 +1957,12 @@ struct ListsBrowserView: View {
                 RowAction(name: "Move up") { moveTodo(row.id, dir: -1, in: list) },
                 RowAction(name: "Move down") { moveTodo(row.id, dir: 1, in: list) },
             ]
+            if canSendTodo(row, in: list) {
+                actions += [
+                    RowAction(name: "Send to top") { sendTodo(row.id, to: .top, in: list) },
+                    RowAction(name: "Send to bottom") { sendTodo(row.id, to: .bottom, in: list) },
+                ]
+            }
         }
         actions.append(RowAction(name: "Trash") { trash(row.id, title: row.title) })
         return actions
@@ -2119,6 +2157,25 @@ struct ListsBrowserView: View {
                             Label("Reminder…", systemImage: "bell")
                         }
                     }
+                }
+            }
+            if canSendTodo(row, in: list) {
+                let peers = reorderPeers(in: list)
+                Section {
+                    Button {
+                        sendTodo(row.id, to: .top, in: list)
+                    } label: {
+                        Label("Send to top", systemImage: "arrow.up.to.line")
+                    }
+                    .disabled(peers.first == row.id)
+                    .accessibilityIdentifier("todo.sendToTop")
+                    Button {
+                        sendTodo(row.id, to: .bottom, in: list)
+                    } label: {
+                        Label("Send to bottom", systemImage: "arrow.down.to.line")
+                    }
+                    .disabled(peers.last == row.id)
+                    .accessibilityIdentifier("todo.sendToBottom")
                 }
             }
             if row.isTodo {
@@ -2493,6 +2550,32 @@ struct ListsBrowserView: View {
         } catch {
             model.notices.post(Notice(kind: .error, message: error.localizedDescription))
         }
+    }
+
+    private func reorderPeers(in list: ListName) -> [ID] {
+        rows(for: list).filter(\.isTodo).map(\.id)
+    }
+
+    private func canSendTodo(_ row: Row, in list: ListName) -> Bool {
+        let peers = reorderPeers(in: list)
+        return !selecting && row.isTodo && ListReorder.allowsDrag(in: list)
+            && peers.count > 1 && peers.contains(row.id)
+    }
+
+    private func sendTodo(_ id: ID, to edge: ListReorder.ListEdge, in list: ListName) {
+        guard !selecting, ListReorder.allowsDrag(in: list),
+              let neighbours = ListReorder.neighbours(
+                  peers: reorderPeers(in: list),
+                  id: id,
+                  to: edge
+              )
+        else { return }
+        applyTodoReorder(
+            id: id,
+            before: neighbours.before,
+            after: neighbours.after,
+            list: list
+        )
     }
 
     /// Keyboard / VoiceOver reorder (web `useGlobalKeys` Move).

@@ -32,11 +32,7 @@ struct SelectionBarView: View {
         .padding(.horizontal, Tokens.Space.s)
         .padding(.vertical, Tokens.Space.xs)
         .background(colors.text, in: Capsule())
-        #if os(macOS)
-        .padding(.horizontal, Tokens.Space.s)
-        #else
-        .padding(.horizontal, Tokens.listChromeInset)
-        #endif
+        .dayruleListChromePadding(Tokens.pageChromeLeading)
         .padding(.vertical, Tokens.Space.s)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Selected to-dos")

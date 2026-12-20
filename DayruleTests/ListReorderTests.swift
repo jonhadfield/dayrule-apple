@@ -35,6 +35,21 @@ struct ListReorderTests {
         #expect(moved?.after == "c")
     }
 
+    @Test("send to top or bottom uses the remaining first or last neighbour")
+    func sendToEdge() {
+        let peers = ["a", "b", "c", "d"]
+        let top = ListReorder.neighbours(peers: peers, id: "c", to: .top)
+        #expect(top?.before == nil)
+        #expect(top?.after == "a")
+        let bottom = ListReorder.neighbours(peers: peers, id: "b", to: .bottom)
+        #expect(bottom?.before == "d")
+        #expect(bottom?.after == nil)
+        #expect(ListReorder.neighbours(peers: peers, id: "a", to: .top) == nil)
+        #expect(ListReorder.neighbours(peers: peers, id: "d", to: .bottom) == nil)
+        #expect(ListReorder.neighbours(peers: ["a"], id: "a", to: .top) == nil)
+        #expect(ListReorder.neighbours(peers: peers, id: "z", to: .top) == nil)
+    }
+
     @Test("allowsDrag excludes Done Trash Scheduled")
     func allowsDrag() {
         #expect(ListReorder.allowsDrag(in: .inbox))

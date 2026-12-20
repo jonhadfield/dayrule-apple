@@ -295,6 +295,12 @@ extension View {
             .listRowSeparator(.hidden)
             .listSectionSeparator(.hidden)
             .foregroundStyle(colors.text)
+            #if os(macOS)
+            // Plain sheet Lists ignore useful leading insets and already sit
+            // ~8.5pt in. Extra pad lands rows on the Settings title ink.
+            .padding(.horizontal, Tokens.macSheetRowLeading)
+            .listRowInsets(EdgeInsets())
+            #endif
     }
 
     /// Mac Forms default to the multi-column layout in wide sheets; paper

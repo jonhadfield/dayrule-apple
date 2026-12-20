@@ -53,4 +53,36 @@ struct ReorderTests {
         #expect(store.entities.todos[b.id] == beforeB)
         #expect(store.entities.todos[c.id]?.order != c.order)
     }
+
+    @Test func sendToTopRewritesOnlyTheMovedItem() throws {
+        let store = EntityStore(clock: fixedClock())
+        let a = try store.run("new") { d, env in
+            try Commands.createTodo(d, env, .init(title: "a", placement: .inbox))
+        }
+        let b = try store.run("new") { d, env in
+            try Commands.createTodo(d, env, .init(title: "b", placement: .inbox))
+        }
+        let c = try store.run("new") { d, env in
+            try Commands.createTodo(d, env, .init(title: "c", placement: .inbox))
+        }
+        let ctx = Lists.Context(today: When.toLocalDate(Date(timeIntervalSince1970: 1_700_000_000)), keepVisible: nil)
+        let peers = Lists.inbox(store.entities, ctx).map(\.id)
+        let neighbours = try #require(ListReorder.neighbours(peers: peers, id: c.id, to: .top))
+
+        try store.run("reorder") { d, env in
+            try Commands.reorder(
+                d,
+                env,
+                collection: .todos,
+                id: c.id,
+                field: .order,
+                before: neighbours.before,
+                after: neighbours.after
+            )
+        }
+
+        #expect(Lists.inbox(store.entities, ctx).map(\.title) == ["c", "a", "b"])
+        #expect(store.entities.todos[a.id]?.order == a.order)
+        #expect(store.entities.todos[b.id]?.order == b.order)
+    }
 }
