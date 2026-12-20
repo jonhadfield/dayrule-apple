@@ -59,6 +59,11 @@ enum ListReorder {
         case bottom
     }
 
+    /// Peers that share a sortable group with `id`. Empty when `id` is missing.
+    static func peers(containing id: ID, in groups: [[ID]]) -> [ID] {
+        groups.first { $0.contains(id) } ?? []
+    }
+
     /// Neighbours after sending `id` to the first or last place in `peers`.
     /// `nil` when the item is missing, alone, or already at that edge.
     static func neighbours(

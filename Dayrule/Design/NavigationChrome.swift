@@ -117,24 +117,23 @@ struct DayrulePageTitle: View {
     /// Icon titles share the checkbox leading slot so the glyph centre sits on
     /// the mark column. Text-only titles stay on the checkbox circle’s left edge.
     private var titleChromeLeading: CGFloat {
-        #if os(iOS)
         systemImage == nil ? Tokens.pageMarkLeading : Tokens.pageChromeLeading
-        #else
-        Tokens.pageMarkLeading
-        #endif
     }
 
     @ViewBuilder
     private func pageTitleIcon(_ colors: DayruleColors) -> some View {
         if let systemImage {
-            Image(systemName: systemImage)
-                .font(.title.weight(.semibold))
-                .foregroundStyle(iconTint ?? colors.text)
-                #if os(iOS)
-                // Same slot as `DayruleCheckbox` / web `RowLeading`: centre the
-                // list glyph on the checkbox, even when the SF Symbol is wider.
-                .frame(width: Tokens.rowLeadingSlot, alignment: .center)
-                #endif
+            // Same slot as `DayruleCheckbox` / web `RowLeading`: centre the
+            // list glyph on the checkbox. Mac `sun.max` / `tray` are wider than
+            // the 24pt slot, so the image sits in an overlay and may overflow.
+            Color.clear
+                .frame(width: Tokens.rowLeadingSlot, height: Tokens.rowLeadingSlot)
+                .overlay {
+                    Image(systemName: systemImage)
+                        .font(.title.weight(.semibold))
+                        .foregroundStyle(iconTint ?? colors.text)
+                        .fixedSize()
+                }
                 .accessibilityHidden(true)
         }
     }

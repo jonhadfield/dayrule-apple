@@ -39,9 +39,10 @@ actor CipherStore {
                 )
             }
         }
+        let plains = try await cipher.decryptAll(rows.map { (recordId: $0.id, envelope: $0.env) })
+        guard plains.count == rows.count else { throw CryptoError.openFailed }
         var e = Entities.empty()
-        for row in rows {
-            let plain = try await cipher.decrypt(recordId: row.id, envelope: row.env)
+        for (row, plain) in zip(rows, plains) {
             let obj = try JSONSerialization.jsonObject(with: Data(plain)) as? [String: Any] ?? [:]
             if row.id == Self.settingsKey {
                 e.settings = EntityJSON.decodeSettings(obj)
@@ -72,12 +73,9 @@ actor CipherStore {
                 items.append(("\(collection.rawValue)/\(id)", try jsonUTF8(value)))
             }
         }
-        var built: [(id: String, env: EnvelopeB64)] = []
-        for item in items {
-            let env = try await cipher.encrypt(recordId: item.id, jsonUTF8: item.json)
-            built.append((item.id, env))
-        }
-        let rows = built
+        let envs = try await cipher.encryptAll(items.map { (recordId: $0.id, jsonUTF8: $0.json) })
+        guard envs.count == items.count else { throw CryptoError.sealFailed }
+        let rows = zip(items, envs).map { (id: $0.0.id, env: $0.1) }
         try await dbQueue.write { db in
             try db.execute(sql: "DELETE FROM records")
             for row in rows {
@@ -253,11 +251,9 @@ actor CipherStore {
                 }
             }
         }
-        var built: [(id: String, env: EnvelopeB64)] = []
-        for p in puts {
-            built.append((p.id, try await cipher.encrypt(recordId: p.id, jsonUTF8: p.json)))
-        }
-        let rows = built
+        let envs = try await cipher.encryptAll(puts.map { (recordId: $0.id, jsonUTF8: $0.json) })
+        guard envs.count == puts.count else { throw CryptoError.sealFailed }
+        let rows = zip(puts, envs).map { (id: $0.0.id, env: $0.1) }
         let deleteIds = deletes
         let tombRows = tombs
         let outboxEntries: [(String, Int)] = enqueueOutbox

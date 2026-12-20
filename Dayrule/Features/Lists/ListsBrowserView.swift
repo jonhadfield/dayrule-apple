@@ -127,6 +127,9 @@ struct ListsBrowserView: View {
     @State private var cachedTrashCount = 0
     @State private var cachedBacklogCount = 0
     @State private var cachedDoneCount = 0
+    /// Visible-list row snapshots. A class so a body read can fill a miss
+    /// without writing `@State` values and invalidating the view again.
+    @State private var listCache = ListRenderCache()
     @ScaledMetric(relativeTo: .body) private var browseIconWidth: CGFloat = 22
     @ScaledMetric(relativeTo: .caption2) private var phoneTabMinHeight: CGFloat = Tokens.minHit
     @ScaledMetric(relativeTo: .body) private var phoneTabIconSlot: CGFloat = Tokens.phoneTabIconSlot
@@ -547,7 +550,7 @@ struct ListsBrowserView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                NoticeBar(center: model.notices)
+                ListNoticeHost(model: model)
             }
 
             if !keyboardVisible {
@@ -736,7 +739,7 @@ struct ListsBrowserView: View {
                     }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                NoticeBar(center: model.notices)
+                ListNoticeHost(model: model)
             }
         }
         #if os(macOS)
@@ -1538,8 +1541,8 @@ struct ListsBrowserView: View {
         }
         .dayruleAnimation(Motion.standard, value: selecting)
         .modifier(
-            SyncSignInBannerInset(
-                isPresented: model.needsServerSignIn,
+            SyncSignInBannerInsetHost(
+                model: model,
                 colors: colors,
                 banner: { syncSignInBanner(colors: colors) }
             )
@@ -1643,8 +1646,8 @@ struct ListsBrowserView: View {
 
     @ViewBuilder
     private func scheduledSections(colors: DayruleColors) -> some View {
-        let scheduled = Lists.scheduled(model.entities, ctx)
-        let progress = Self.checklistProgress(model.entities)
+        let scheduled = cachedScheduled()
+        let progress = cachedChecklistProgress()
         let calEvents = model.calendarOverlay.eventsAfter(ctx.today)
         let calByDate = CalendarEvents.groupedByDate(calEvents)
         let dayGroups = scheduled.days.filter { !$0.items.isEmpty }
@@ -1883,14 +1886,21 @@ struct ListsBrowserView: View {
         if main.isEmpty, parked.isEmpty {
             emptyRow(list: .backlog)
         } else {
-            let mainPeers = main.filter(\.isTodo).map(\.id)
-            ForEach(main, id: \.id) { row in
-                reorderableListRow(row, list: .backlog, colors: colors, peers: mainPeers)
+            // Each Backlog container is its own sortable group, matching web ItemList.
+            ForEach(backlogGroupSections(), id: \.id) { group in
+                ForEach(group.rows, id: \.id) { row in
+                    reorderableListRow(row, list: .backlog, colors: colors, peers: group.peers)
+                }
+                .onMove { source, destination in
+                    moveTodos(
+                        peers: group.peers,
+                        source: source,
+                        destination: destination,
+                        list: .backlog
+                    )
+                }
+                .moveDisabled(selecting)
             }
-            .onMove { source, destination in
-                moveTodos(peers: mainPeers, source: source, destination: destination, list: .backlog)
-            }
-            .moveDisabled(selecting)
             if !parked.isEmpty {
                 let parkedPeers = parked.filter(\.isTodo).map(\.id)
                 Section {
@@ -2166,7 +2176,7 @@ struct ListsBrowserView: View {
                 }
             }
             if canSendTodo(row, in: list) {
-                let peers = reorderPeers(in: list)
+                let peers = reorderPeers(for: row.id, in: list)
                 Section {
                     Button {
                         sendTodo(row.id, to: .top, in: list)
@@ -2286,6 +2296,7 @@ struct ListsBrowserView: View {
     private var trashCount: Int { cachedTrashCount }
 
     private func refreshSidebarCache() {
+        prepareListCache()
         let e = model.entities
         let context = ctx
         cachedSidebarCounts = Lists.sidebarCounts(e, context)
@@ -2296,6 +2307,30 @@ struct ListsBrowserView: View {
         let parked = Lists.notNow(e, context)
         cachedBacklogCount = backlogMain + parked.todos.count + parked.projects.count
         cachedDoneCount = Lists.doneList(e, context).reduce(0) { $0 + $1.items.count }
+    }
+
+    private func prepareListCache() {
+        listCache.invalidateIfNeeded(
+            epoch: model.entitiesEpoch,
+            today: When.toLocalDate(Date()),
+            linger: model.linger.ids
+        )
+    }
+
+    private func cachedChecklistProgress() -> [ID: (done: Int, total: Int)] {
+        prepareListCache()
+        if let hit = listCache.checklist { return hit }
+        let map = Self.checklistProgress(model.entities)
+        listCache.checklist = map
+        return map
+    }
+
+    private func cachedScheduled() -> Lists.ScheduledList {
+        prepareListCache()
+        if let hit = listCache.scheduled { return hit }
+        let scheduled = Lists.scheduled(model.entities, ctx)
+        listCache.scheduled = scheduled
+        return scheduled
     }
 
     private func badge(for name: ListName) -> Int? {
@@ -2310,7 +2345,15 @@ struct ListsBrowserView: View {
     }
 
     private func rows(for name: ListName) -> [Row] {
-        let progress = Self.checklistProgress(model.entities)
+        prepareListCache()
+        if let hit = listCache.rows[name] { return hit }
+        let built = buildRows(for: name)
+        listCache.rows[name] = built
+        return built
+    }
+
+    private func buildRows(for name: ListName) -> [Row] {
+        let progress = cachedChecklistProgress()
         switch name {
         case .inbox:
             return Lists.inbox(model.entities, ctx).map {
@@ -2349,21 +2392,11 @@ struct ListsBrowserView: View {
             }
         case .scheduled:
             // Prefer `scheduledSections`; this path is unused for phone listDetail.
-            return Lists.scheduled(model.entities, ctx).days.flatMap { day in
+            return cachedScheduled().days.flatMap { day in
                 day.items.map { scheduledRow($0, showDayChip: false, progress: progress) }
             }
         case .backlog:
-            return Lists.backlog(model.entities, ctx).flatMap { g in
-                g.todos.map {
-                    todoRow(
-                        $0,
-                        subtitle: containerLabel(g.container),
-                        trailing: nil,
-                        overdue: false,
-                        progress: progress
-                    )
-                }
-            }
+            return backlogGroupSections().flatMap(\.rows)
         case .notNow:
             let n = Lists.notNow(model.entities, ctx)
             return n.projects.map {
@@ -2558,12 +2591,18 @@ struct ListsBrowserView: View {
         }
     }
 
-    private func reorderPeers(in list: ListName) -> [ID] {
-        rows(for: list).filter(\.isTodo).map(\.id)
+    private func reorderPeers(for id: ID, in list: ListName) -> [ID] {
+        if list == .backlog {
+            // Web Backlog ItemList sorts each container on its own; a flattened
+            // peer list would send a project to-do past loose or area rows.
+            let groups = cachedBacklogPeerGroups()
+            return ListReorder.peers(containing: id, in: groups)
+        }
+        return rows(for: list).filter(\.isTodo).map(\.id)
     }
 
     private func canSendTodo(_ row: Row, in list: ListName) -> Bool {
-        let peers = reorderPeers(in: list)
+        let peers = reorderPeers(for: row.id, in: list)
         return !selecting && row.isTodo && ListReorder.allowsDrag(in: list)
             && peers.count > 1 && peers.contains(row.id)
     }
@@ -2571,7 +2610,7 @@ struct ListsBrowserView: View {
     private func sendTodo(_ id: ID, to edge: ListReorder.ListEdge, in list: ListName) {
         guard !selecting, ListReorder.allowsDrag(in: list),
               let neighbours = ListReorder.neighbours(
-                  peers: reorderPeers(in: list),
+                  peers: reorderPeers(for: id, in: list),
                   id: id,
                   to: edge
               )
@@ -2586,7 +2625,7 @@ struct ListsBrowserView: View {
 
     /// Keyboard / VoiceOver reorder (web `useGlobalKeys` Move).
     private func moveTodo(_ id: ID, dir: Int, in list: ListName) {
-        let visible = rows(for: list).filter(\.isTodo).map(\.id)
+        let visible = reorderPeers(for: id, in: list)
         guard let i = visible.firstIndex(of: id) else { return }
         // SwiftUI onMove `destination` is the pre-move insertion index.
         let destination = i + dir + (dir > 0 ? 1 : 0)
@@ -2808,6 +2847,50 @@ struct ListsBrowserView: View {
         }
     }
 
+    private struct BacklogGroupSection: Identifiable {
+        var id: String
+        var peers: [ID]
+        var rows: [Row]
+    }
+
+    private func backlogGroupSections() -> [BacklogGroupSection] {
+        prepareListCache()
+        if let hit = listCache.backlogGroups { return hit }
+        let progress = cachedChecklistProgress()
+        let groups = Lists.backlog(model.entities, ctx).map { group in
+            let rows = group.todos.map {
+                todoRow(
+                    $0,
+                    subtitle: containerLabel(group.container),
+                    trailing: nil,
+                    overdue: false,
+                    progress: progress
+                )
+            }
+            return BacklogGroupSection(
+                id: backlogGroupKey(group.container),
+                peers: rows.map(\.id),
+                rows: rows
+            )
+        }
+        listCache.backlogGroups = groups
+        listCache.backlogPeerGroups = groups.map(\.peers)
+        return groups
+    }
+
+    private func cachedBacklogPeerGroups() -> [[ID]] {
+        if let hit = listCache.backlogPeerGroups { return hit }
+        return backlogGroupSections().map(\.peers)
+    }
+
+    private func backlogGroupKey(_ container: Lists.Container) -> String {
+        switch container {
+        case .none: "none"
+        case .area(let area): "a:\(area.id)"
+        case .project(let project): "p:\(project.id)"
+        }
+    }
+
     private struct TrailingChip: Equatable {
         var systemImage: String
         var label: String
@@ -2828,6 +2911,58 @@ struct ListsBrowserView: View {
         var hasNotes: Bool = false
         var checklist: (done: Int, total: Int)?
         var trailing: TrailingChip?
+    }
+
+    /// Generation-keyed list snapshots. Filling a miss during `body` is safe
+    /// because this object is not observed; Observation still invalidates on
+    /// `entitiesEpoch` / linger, and the next read rebuilds.
+    private final class ListRenderCache {
+        var epoch = -1
+        var today: LocalDate = ""
+        var linger: Set<ID> = []
+        var checklist: [ID: (done: Int, total: Int)]?
+        var rows: [ListName: [Row]] = [:]
+        var scheduled: Lists.ScheduledList?
+        var backlogGroups: [BacklogGroupSection]?
+        var backlogPeerGroups: [[ID]]?
+
+        func invalidateIfNeeded(epoch: Int, today: LocalDate, linger: Set<ID>) {
+            if self.epoch == epoch, self.today == today, self.linger == linger { return }
+            self.epoch = epoch
+            self.today = today
+            self.linger = linger
+            checklist = nil
+            rows = [:]
+            scheduled = nil
+            backlogGroups = nil
+            backlogPeerGroups = nil
+        }
+    }
+}
+
+/// Notice bar isolated so posting a notice does not rebuild the list shell.
+private struct ListNoticeHost: View {
+    var model: AppModel
+
+    var body: some View {
+        NoticeBar(center: model.notices)
+    }
+}
+
+/// List sign-in banner host; the browser shell does not read `needsServerSignIn`.
+private struct SyncSignInBannerInsetHost<Banner: View>: ViewModifier {
+    @Bindable var model: AppModel
+    var colors: DayruleColors
+    @ViewBuilder var banner: () -> Banner
+
+    func body(content: Content) -> some View {
+        content.modifier(
+            SyncSignInBannerInset(
+                isPresented: model.needsServerSignIn,
+                colors: colors,
+                banner: banner
+            )
+        )
     }
 }
 
