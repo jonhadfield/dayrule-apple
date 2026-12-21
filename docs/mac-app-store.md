@@ -25,8 +25,9 @@ iPhone build you care about). **0.1.5** Mac+iOS build **38** uploaded
 2026-12-05; iOS and Mac Ready for Sale (Mac cleared review by 2026-12-17;
 list type / PrivacyCover `#32`, text size, crash reports, a11y Dynamic
 Type polish, Add Done pill). (**0.1.4** / earlier trains as noted in
-`docs/security-checklist.md`.) Production `MIN_*_BUILD` floors are **38**.
-Next store/TF cut from **0.1.6** / build **43+**.
+`docs/security-checklist.md`.) Production floors are `MIN_IOS_BUILD` **38**
+and `MIN_MACOS_BUILD` **35**.
+**0.1.6** iOS+Mac build **44** archived + uploaded 2026-12-21. Next store/TF cut from **0.1.6** / build **45+**.
 
 1. **Archive + upload** the next Mac build when cutting again. Organizer:
    **Distribute App → App Store Connect**. The local keychain may only have
