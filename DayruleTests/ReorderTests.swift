@@ -85,4 +85,93 @@ struct ReorderTests {
         #expect(store.entities.todos[a.id]?.order == a.order)
         #expect(store.entities.todos[b.id]?.order == b.order)
     }
+
+    @Test func backlogSendToTopStaysInsideTheProjectGroup() throws {
+        let store = EntityStore(clock: fixedClock())
+        let loose = try store.run("new") { d, env in
+            try Commands.createTodo(d, env, .init(title: "loose", placement: .ready))
+        }
+        let project = try store.run("project") { d, env in
+            try Commands.createProject(d, env, title: "Kitchen")
+        }
+        let first = try store.run("new") { d, env in
+            try Commands.createTodo(
+                d,
+                env,
+                .init(title: "first", placement: .project(projectId: project.id, headingId: nil))
+            )
+        }
+        let last = try store.run("new") { d, env in
+            try Commands.createTodo(
+                d,
+                env,
+                .init(title: "last", placement: .project(projectId: project.id, headingId: nil))
+            )
+        }
+        let ctx = Lists.Context(today: When.toLocalDate(Date(timeIntervalSince1970: 1_700_000_000)), keepVisible: nil)
+        let groups = Lists.backlog(store.entities, ctx).map { $0.todos.map(\.id) }
+        let peers = ListReorder.peers(containing: last.id, in: groups)
+        let neighbours = try #require(ListReorder.neighbours(peers: peers, id: last.id, to: .top))
+
+        try store.run("reorder") { d, env in
+            try Commands.reorder(
+                d,
+                env,
+                collection: .todos,
+                id: last.id,
+                field: .order,
+                before: neighbours.before,
+                after: neighbours.after
+            )
+        }
+
+        let after = Lists.backlog(store.entities, ctx)
+        #expect(after.map { $0.todos.map(\.title) } == [["loose"], ["last", "first"]])
+        #expect(store.entities.todos[loose.id]?.order == loose.order)
+        #expect(store.entities.todos[first.id]?.order == first.order)
+    }
+
+    @Test func backlogDropStaysInsideTheProjectGroup() throws {
+        let store = EntityStore(clock: fixedClock())
+        _ = try store.run("new") { d, env in
+            try Commands.createTodo(d, env, .init(title: "loose", placement: .ready))
+        }
+        let project = try store.run("project") { d, env in
+            try Commands.createProject(d, env, title: "Kitchen")
+        }
+        let first = try store.run("new") { d, env in
+            try Commands.createTodo(
+                d,
+                env,
+                .init(title: "first", placement: .project(projectId: project.id, headingId: nil))
+            )
+        }
+        let last = try store.run("new") { d, env in
+            try Commands.createTodo(
+                d,
+                env,
+                .init(title: "last", placement: .project(projectId: project.id, headingId: nil))
+            )
+        }
+        let ctx = Lists.Context(today: When.toLocalDate(Date(timeIntervalSince1970: 1_700_000_000)), keepVisible: nil)
+        let groups = Lists.backlog(store.entities, ctx).map { $0.todos.map(\.id) }
+        let peers = ListReorder.peers(containing: last.id, in: groups)
+        let neighbours = try #require(
+            ListReorder.neighbours(peers: peers, dragging: last.id, onto: first.id)
+        )
+
+        try store.run("reorder") { d, env in
+            try Commands.reorder(
+                d,
+                env,
+                collection: .todos,
+                id: last.id,
+                field: .order,
+                before: neighbours.before,
+                after: neighbours.after
+            )
+        }
+
+        #expect(Lists.backlog(store.entities, ctx).map { $0.todos.map(\.title) } == [["loose"], ["last", "first"]])
+    }
 }

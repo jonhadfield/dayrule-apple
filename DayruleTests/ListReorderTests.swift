@@ -50,6 +50,34 @@ struct ListReorderTests {
         #expect(ListReorder.neighbours(peers: peers, id: "z", to: .top) == nil)
     }
 
+    @Test("Backlog send peers stay inside the item's container group")
+    func backlogSendPeersStayInGroup() {
+        let groups = [["loose-a", "loose-b"], ["proj-a", "proj-b", "proj-c"]]
+        let peers = ListReorder.peers(containing: "proj-c", in: groups)
+        #expect(peers == ["proj-a", "proj-b", "proj-c"])
+        let top = ListReorder.neighbours(peers: peers, id: "proj-c", to: .top)
+        #expect(top?.before == nil)
+        #expect(top?.after == "proj-a")
+        let bottom = ListReorder.neighbours(
+            peers: ListReorder.peers(containing: "loose-a", in: groups),
+            id: "loose-a",
+            to: .bottom
+        )
+        #expect(bottom?.before == "loose-b")
+        #expect(bottom?.after == nil)
+        #expect(ListReorder.peers(containing: "missing", in: groups).isEmpty)
+        let projectPeers = ListReorder.peers(containing: "proj-b", in: groups)
+        #expect(ListReorder.neighbours(peers: projectPeers, dragging: "proj-b", onto: "loose-a") == nil)
+        let moved = ListReorder.neighbours(
+            peers: projectPeers,
+            source: IndexSet(integer: 1),
+            destination: 0
+        )
+        #expect(moved?.id == "proj-b")
+        #expect(moved?.before == nil)
+        #expect(moved?.after == "proj-a")
+    }
+
     @Test("allowsDrag excludes Done Trash Scheduled")
     func allowsDrag() {
         #expect(ListReorder.allowsDrag(in: .inbox))

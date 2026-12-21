@@ -113,8 +113,7 @@ extension EnvironmentValues {
 /// selection). iOS lists already take `dayruleReadingMargin` via
 /// `contentMargins`; this adds the same margin so chrome stays on the reading
 /// column. iPad regular lists also add `iosRegularListSystemLeading`. Mac
-/// chrome uses the base inset only; the detail column itself is centred with
-/// `dayruleMacReadingColumn`.
+/// chrome uses the base inset only. Mac detail lists stay on the leading rail.
 private struct DayruleListChromePadding: ViewModifier {
     var base: CGFloat
     @Environment(\.dayruleReadingMargin) private var readingMargin
@@ -139,19 +138,6 @@ extension View {
         modifier(DayruleListChromePadding(base: base))
     }
 
-    /// Centres a Mac detail column in `readingMaxWidth`. Applied outside the
-    /// list so title, rows, Add, and banner move together — padding the List
-    /// alone shifted chrome without moving AppKit rows.
-    @ViewBuilder
-    func dayruleMacReadingColumn(_ margin: CGFloat, fill: Color) -> some View {
-        #if os(macOS)
-        self
-            .padding(.horizontal, margin)
-            .background(fill)
-        #else
-        self
-        #endif
-    }
 }
 
 /// Type roles (PLAN §6.2). List row/link titles use 16pt (+ iOS text-size bump)

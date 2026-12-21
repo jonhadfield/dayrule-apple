@@ -11,4 +11,12 @@ struct ActorRecordCipher: RecordCipher {
     func decrypt(recordId: String, envelope: EnvelopeB64) async throws -> [UInt8] {
         try await crypto.decryptLocal(recordId: recordId, envelope: envelope)
     }
+
+    func encryptAll(_ records: [(recordId: String, jsonUTF8: [UInt8])]) async throws -> [EnvelopeB64] {
+        try await crypto.encryptLocalBatch(records)
+    }
+
+    func decryptAll(_ records: [(recordId: String, envelope: EnvelopeB64)]) async throws -> [[UInt8]] {
+        try await crypto.decryptLocalBatch(records)
+    }
 }

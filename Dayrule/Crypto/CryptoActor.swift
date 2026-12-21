@@ -249,6 +249,18 @@ actor CryptoActor {
         }
     }
 
+    func encryptLocalBatch(
+        _ records: [(recordId: String, jsonUTF8: [UInt8])]
+    ) throws -> [EnvelopeB64] {
+        try records.map { try encryptLocal(recordId: $0.recordId, jsonUTF8: $0.jsonUTF8) }
+    }
+
+    func decryptLocalBatch(
+        _ records: [(recordId: String, envelope: EnvelopeB64)]
+    ) throws -> [[UInt8]] {
+        try records.map { try decryptLocal(recordId: $0.recordId, envelope: $0.envelope) }
+    }
+
     /// Encrypt a sync wire payload `{k,v}` / `{k,d}` under AAD `sync/<wireId>`.
     func encryptSyncPayload(
         key: String,

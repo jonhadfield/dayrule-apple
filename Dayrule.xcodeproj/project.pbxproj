@@ -30,6 +30,7 @@
 		16D9A8632A3B7BEF825EB2EC /* Draft.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA658F607831ED59FCA9C634 /* Draft.swift */; };
 		17FA39351C63860FD3F1C96D /* Find.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81C6612B5F8DF84210CAE14D /* Find.swift */; };
 		181A8D17F279AFCBCD6A58E0 /* Hex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 009C4F0B2898FCD16E2FFC1A /* Hex.swift */; };
+		1881927C8665B56DE186C396 /* ISOStampTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD50B54F4CBDF5457BF1C74A /* ISOStampTests.swift */; };
 		19D4E828090DB6793A9C6C43 /* Typography.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7445A8887D2541F518050BD1 /* Typography.swift */; };
 		1E4F43AAC8F1BD20556CC0EF /* InkRainEasterEggTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58D2CDAD03E9EC9D922C29E5 /* InkRainEasterEggTests.swift */; };
 		1E97C6A8F665EA5FB81A95C1 /* DeviceKeyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB911AE709808CB54EF488C0 /* DeviceKeyStore.swift */; };
@@ -440,6 +441,7 @@
 		CB493133287A151825B301F3 /* ShareInboxTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareInboxTests.swift; sourceTree = "<group>"; };
 		CB911AE709808CB54EF488C0 /* DeviceKeyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceKeyStore.swift; sourceTree = "<group>"; };
 		CD1D7D219429FAD1F65665F1 /* JSONValue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONValue.swift; sourceTree = "<group>"; };
+		CD50B54F4CBDF5457BF1C74A /* ISOStampTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ISOStampTests.swift; sourceTree = "<group>"; };
 		CDA8099CD51FDF8947583529 /* SecureBuffer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureBuffer.swift; sourceTree = "<group>"; };
 		CE255883B9DFCE1E9D238E92 /* PasswordAuthorization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasswordAuthorization.swift; sourceTree = "<group>"; };
 		CE59D4DD5F8E8FCF1C04C807 /* AppleCalendarImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleCalendarImporter.swift; sourceTree = "<group>"; };
@@ -725,6 +727,7 @@
 				A682BF4A644E1F5FE4FC2D05 /* GenerateRepeatsTests.swift */,
 				0026AAA1C063454CC9B4A1B8 /* IncomingTests.swift */,
 				58D2CDAD03E9EC9D922C29E5 /* InkRainEasterEggTests.swift */,
+				CD50B54F4CBDF5457BF1C74A /* ISOStampTests.swift */,
 				7FF01F521ADF46D429E83152 /* KeyboardExtensionTests.swift */,
 				57166D009D9E5773D74A974F /* ListChipRoutingTests.swift */,
 				D52A19DBDF17A81143BBB2BD /* ListReorderTests.swift */,
@@ -1336,6 +1339,7 @@
 				DBD3269375DA6670E27A103A /* FoldLayoutTests.swift in Sources */,
 				ED439BBE696B9CCD49BD2EE0 /* ForgetDeviceTests.swift in Sources */,
 				57558481677AC7CA638D4E91 /* GenerateRepeatsTests.swift in Sources */,
+				1881927C8665B56DE186C396 /* ISOStampTests.swift in Sources */,
 				02A1DA607E312B851FD990F1 /* IncomingTests.swift in Sources */,
 				1E4F43AAC8F1BD20556CC0EF /* InkRainEasterEggTests.swift in Sources */,
 				BD39E930978989BBD57E6EC9 /* KeyboardExtensionTests.swift in Sources */,

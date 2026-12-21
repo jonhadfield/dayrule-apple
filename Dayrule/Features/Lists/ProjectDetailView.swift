@@ -25,7 +25,9 @@ struct ProjectDetailView: View {
     @State private var repeatTarget: EditTarget?
     @State private var reminderTarget: EditTarget?
     @FocusState private var titleFocused: Bool
+    @FocusState private var notesFocused: Bool
     @State private var detailWidth: CGFloat = 0
+    @ScaledMetric(relativeTo: .body) private var checkboxDiameter: CGFloat = 20
     @AccessibilityFocusState private var a11yFocus: DayruleA11yFocus?
     @State private var restoreA11yTo: DayruleA11yFocus?
 
@@ -57,25 +59,11 @@ struct ProjectDetailView: View {
         let title = displayTitle(view?.project.title)
         List {
             if let view {
-                projectOverview(project: view.project, colors: colors)
-
-                let progress = Lists.projectProgress(model.entities, projectId)
-                if progress.total > 0 {
-                    RuledRow(style: .note) {
-                        HStack(spacing: Tokens.Space.m) {
-                            ProgressView(value: Double(progress.done), total: Double(progress.total))
-                                .tint(colors.accent)
-                            Text("\(progress.done) of \(progress.total)")
-                                .dayruleMeta()
-                                .monospacedDigit()
-                                .foregroundStyle(colors.textSecondary)
-                                .contentTransition(.numericText(value: Double(progress.done)))
-                        }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("\(progress.done) of \(progress.total) to-dos done")
-                        .accessibilityIdentifier("project.progress")
-                    }
-                }
+                projectOverview(
+                    project: view.project,
+                    progress: Lists.projectProgress(model.entities, projectId),
+                    colors: colors
+                )
 
                 let loosePeers = view.todos.map(\.id)
                 ForEach(view.todos, id: \.id) { todo in
@@ -167,12 +155,7 @@ struct ProjectDetailView: View {
         .environment(\.dayruleReadingMargin, readingMargin)
         #if os(macOS)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.size.width
-        } action: { width in
-            detailWidth = width
-        }
-        .dayruleMacReadingColumn(readingMargin, fill: colors.bg)
+        .background(colors.bg)
         #endif
         .onAppear {
             if (view?.project.title ?? "").isEmpty {
@@ -371,21 +354,75 @@ struct ProjectDetailView: View {
         )
     }
 
-    /// Notes + When / Deadline chips under the title (web ProjectPage overview).
+    /// Same leading mark column as a to-do checkbox.
+    private var overviewLeadingSlot: CGFloat {
+        max(Tokens.rowLeadingSlot, checkboxDiameter + 4)
+    }
+
+    /// To-do title column: checkbox slot plus the gap before the title.
+    private var overviewTitleColumn: CGFloat {
+        overviewLeadingSlot + Tokens.rowGlyphSpacing
+    }
+
+    /// Mac plain-list rows already sit about 13pt into the leading slot.
+    private var overviewRowOriginAdjust: CGFloat {
+        #if os(macOS)
+        13
+        #else
+        0
+        #endif
+    }
+
+    /// iPad regular rows sit 4pt further in than the overview text currently
+    /// lands. Nudge notes, chip labels, and progress onto the to-do title rail
+    /// without moving the calendar off the checkbox column.
+    private var overviewRegularTextNudge: CGFloat {
+        #if os(iOS)
+        horizontalSizeClass == .regular ? Tokens.iosRegularListSystemLeading : 0
+        #else
+        0
+        #endif
+    }
+
+    /// Notes, chip labels, and progress share the to-do title rail.
+    private var overviewTitleColumnPad: CGFloat {
+        overviewTitleColumn - overviewRowOriginAdjust + overviewRegularTextNudge
+    }
+
+    /// Chip icons share the checkbox rail.
+    private var overviewMarkColumnPad: CGFloat {
+        -overviewRowOriginAdjust
+    }
+
+    /// Notes, When / Deadline, and progress as one header group under the title.
     @ViewBuilder
-    private func projectOverview(project: Project, colors: DayruleColors) -> some View {
+    private func projectOverview(
+        project: Project,
+        progress: Lists.Progress,
+        colors: DayruleColors
+    ) -> some View {
         RuledRow(style: .note) {
-            VStack(alignment: .leading, spacing: Tokens.Space.s) {
+            VStack(alignment: .leading, spacing: Tokens.Space.xs) {
                 TextField(
-                    "Notes",
+                    "Add notes",
                     text: projectNotesBinding,
-                    prompt: Text("Notes").foregroundStyle(colors.textSecondary),
+                    prompt: Text("Add notes").foregroundStyle(colors.textSecondary),
                     axis: .vertical
                 )
                 .font(.subheadline)
                 .foregroundStyle(colors.textSecondary)
                 .lineLimit(1...12)
                 .textFieldStyle(.plain)
+                .labelsHidden()
+                .focused($notesFocused)
+                .dayruleClearFieldEditor(isFocused: notesFocused)
+                .padding(.vertical, 0)
+                .padding(.leading, overviewTitleColumnPad)
+                // Mac AppKit field editor sits a couple of points past a plain
+                // `Text` — same optical nudge as the Add field.
+                #if os(macOS)
+                .padding(.leading, -2)
+                #endif
                 .accessibilityLabel("Project notes")
                 .accessibilityIdentifier("project.notes")
 
@@ -394,6 +431,7 @@ struct ProjectDetailView: View {
                         label: whenOverviewLabel(project),
                         systemImage: "calendar",
                         isOverdue: false,
+                        usesMarkSlot: true,
                         colors: colors
                     ) {
                         noteA11yRestore(.detailActions)
@@ -410,8 +448,43 @@ struct ProjectDetailView: View {
                     }
                     Spacer(minLength: 0)
                 }
+                .padding(.leading, overviewMarkColumnPad)
+
+                if progress.total > 0 {
+                    HStack(alignment: .center, spacing: Tokens.Space.m) {
+                        overviewProgressBar(progress, colors: colors)
+                        Text("\(progress.done) of \(progress.total)")
+                            .dayruleMeta()
+                            .monospacedDigit()
+                            .foregroundStyle(colors.textSecondary)
+                            .contentTransition(.numericText(value: Double(progress.done)))
+                    }
+                    .padding(.leading, overviewTitleColumnPad)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(progress.done) of \(progress.total) to-dos done")
+                    .accessibilityIdentifier("project.progress")
+                }
+            }
+            .padding(.top, Tokens.Space.xs)
+            .padding(.bottom, 0)
+        }
+    }
+
+    /// Slim paper track, same 4pt ink bar as the web project header.
+    private func overviewProgressBar(_ progress: Lists.Progress, colors: DayruleColors) -> some View {
+        let fraction = progress.total == 0
+            ? 0
+            : CGFloat(progress.done) / CGFloat(progress.total)
+        return GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(colors.hairline)
+                Capsule()
+                    .fill(colors.accent)
+                    .frame(width: max(0, geo.size.width * fraction))
             }
         }
+        .frame(height: 4)
+        .accessibilityHidden(true)
     }
 
     private func whenOverviewLabel(_ project: Project) -> String {
@@ -431,24 +504,34 @@ struct ProjectDetailView: View {
         label: String,
         systemImage: String,
         isOverdue: Bool,
+        usesMarkSlot: Bool = false,
         colors: DayruleColors,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
-            HStack(spacing: Tokens.Space.xs) {
+        // Layout stays on the header rhythm. Extra vertical padding
+        // keeps a 44pt hit area without giving that height to the stack.
+        let chipHitInset = max(0, (Tokens.minHit - 24) / 2)
+        return Button(action: action) {
+            HStack(spacing: usesMarkSlot ? Tokens.rowGlyphSpacing + overviewRegularTextNudge : Tokens.Space.xs) {
                 Image(systemName: systemImage)
                     .imageScale(.small)
+                    .frame(
+                        width: usesMarkSlot ? overviewLeadingSlot : 16,
+                        alignment: .center
+                    )
                 Text(label)
             }
             .dayruleMeta()
             .foregroundStyle(isOverdue ? colors.deadline : colors.textSecondary)
             .lineLimit(1)
             .padding(.vertical, Tokens.Space.xs)
-            .padding(.horizontal, Tokens.Space.s)
-            .frame(minHeight: Tokens.minHit)
+            .padding(.trailing, Tokens.Space.s)
+            .frame(minHeight: 24)
+            .padding(.vertical, chipHitInset)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .frame(height: 24)
         .accessibilityLabel(label)
         .accessibilityInputLabels({
             let short = label.split(separator: ":").first.map(String.init) ?? label

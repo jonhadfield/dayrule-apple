@@ -48,4 +48,23 @@ struct ActorRecordCipherTests {
             _ = try await cipher.decrypt(recordId: "todos/t2", envelope: env)
         }
     }
+
+    @Test func localBatchMatchesSingleRecordRoundTrip() async throws {
+        let crypto = CryptoActor()
+        try await unlock(crypto)
+        let cipher = ActorRecordCipher(crypto: crypto)
+        let a = Array(#"{"type":"todo","title":"Milk","id":"t1"}"#.utf8)
+        let b = Array(#"{"type":"todo","title":"Eggs","id":"t2"}"#.utf8)
+        let envs = try await cipher.encryptAll([
+            (recordId: "todos/t1", jsonUTF8: a),
+            (recordId: "todos/t2", jsonUTF8: b),
+        ])
+        #expect(envs.count == 2)
+        let plains = try await cipher.decryptAll([
+            (recordId: "todos/t1", envelope: envs[0]),
+            (recordId: "todos/t2", envelope: envs[1]),
+        ])
+        #expect(plains[0] == a)
+        #expect(plains[1] == b)
+    }
 }

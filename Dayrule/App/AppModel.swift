@@ -91,6 +91,8 @@ final class AppModel {
     private var listRefreshPending = false
     /// Bumped on each Settings open so a deferred dismiss flush can’t run after reopen.
     private var settingsSession = 0
+    /// Coalesces notification-center reschedules while the user is editing.
+    private var reminderScheduleTask: Task<Void, Never>?
 
     private struct PendingSignup {
         var email: String
@@ -321,14 +323,35 @@ final class AppModel {
     }
 
     /// Reschedule local notifications while unlocked (PLAN §11).
+    /// Widget counts stay immediate; the notification-center rewrite is
+    /// coalesced so a burst of edits does not tear down pending requests
+    /// on every keystroke or complete.
     func scheduleRemindersIfUnlocked() {
         guard phase == .unlocked else { return }
         let snapshot = store.entities
-        Task { await ReminderScheduler.reschedule(entities: snapshot) }
         #if os(iOS)
         ReminderBackgroundRefresh.scheduleIfNeeded()
         publishWidgetCounts(entities: snapshot)
         #endif
+        reminderScheduleTask?.cancel()
+        reminderScheduleTask = Task { @concurrent [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            await self?.applyDebouncedReminderSchedule()
+        }
+    }
+
+    private func applyDebouncedReminderSchedule() async {
+        guard phase == .unlocked else { return }
+        await ReminderScheduler.reschedule(entities: store.entities)
+    }
+
+    /// Apply the latest reminder plan before the process backgrounds or locks.
+    private func flushRemindersNow() async {
+        reminderScheduleTask?.cancel()
+        reminderScheduleTask = nil
+        guard phase == .unlocked else { return }
+        await ReminderScheduler.reschedule(entities: store.entities)
     }
 
     #if os(iOS)
@@ -1320,6 +1343,8 @@ final class AppModel {
         idleTask?.cancel()
         idleTask = nil
         lastIdleBump = nil
+        reminderScheduleTask?.cancel()
+        reminderScheduleTask = nil
         syncTask?.cancel()
         syncTask = nil
         stopSyncPoll()
@@ -1494,6 +1519,8 @@ final class AppModel {
             let userId = cached.userId
             try? await crypto.forgetDevice(userId: userId)
             await ReminderScheduler.clearAll()
+            reminderScheduleTask?.cancel()
+            reminderScheduleTask = nil
             idleTask?.cancel()
             idleTask = nil
             syncTask?.cancel()
@@ -1591,8 +1618,11 @@ final class AppModel {
         } else if scene == .background {
             // Keep polling through brief macOS inactive blips; only flush+pause
             // when the scene is actually backgrounded.
-            if phase == .unlocked, hasBearerSession() {
-                Task { await runSync() }
+            if phase == .unlocked {
+                Task { await flushRemindersNow() }
+                if hasBearerSession() {
+                    Task { await runSync() }
+                }
             }
         }
     }

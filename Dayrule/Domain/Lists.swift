@@ -35,10 +35,7 @@ enum Lists {
 
     private static func localDateOf(_ ts: String) -> LocalDate {
         // ISO timestamps → local calendar day (web uses `new Date(ts)`).
-        let plain = ISO8601DateFormatter()
-        let frac = ISO8601DateFormatter()
-        frac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let d = frac.date(from: ts) ?? plain.date(from: ts) {
+        if let d = ISOStamp.parseDate(ts) {
             return When.toLocalDate(d)
         }
         // Already a date or truncated "YYYY-MM-DD…"

@@ -128,12 +128,7 @@ struct AreaDetailView: View {
         .environment(\.dayruleReadingMargin, readingMargin)
         #if os(macOS)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.size.width
-        } action: { width in
-            detailWidth = width
-        }
-        .dayruleMacReadingColumn(readingMargin, fill: colors.bg)
+        .background(colors.bg)
         #endif
         .onAppear {
             if (view?.area.title ?? "").isEmpty {
