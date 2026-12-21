@@ -738,6 +738,9 @@ struct ListsBrowserView: View {
                         }
                     }
             }
+            .modifier(SyncNeedsUpdateBannerInsetHost(model: model, colors: colors))
+            // After the inset so the strip inherits the iPad reading column.
+            .environment(\.dayruleReadingMargin, readingMargin)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 ListNoticeHost(model: model)
             }
@@ -1027,7 +1030,6 @@ struct ListsBrowserView: View {
 
     @ViewBuilder
     private func sidebarRows(colors: DayruleColors) -> some View {
-        SyncNeedsUpdateBanner(model: model, colors: colors, rowBackground: .clear, hideSeparator: true)
         let names = ListName.allCases.filter { $0 != .notNow }
         ForEach(names, id: \.self) { name in
             HStack(spacing: 0) {
@@ -1423,7 +1425,7 @@ struct ListsBrowserView: View {
         }
     }
 
-    /// Centres the list in a reading column on wide windows (regular width and macOS).
+    /// Centres the list in a reading column on wide iPad windows. Mac lists stay leading.
     private var readingMargin: CGFloat {
         Tokens.readingMargin(width: detailWidth, compact: isCompact)
     }
@@ -1550,15 +1552,10 @@ struct ListsBrowserView: View {
         // After title / Add / banner insets so they inherit the reading column.
         .environment(\.dayruleReadingMargin, readingMargin)
         #if os(macOS)
-        // Measure the unpadded detail pane, then inset the whole column so
-        // title, rows, Add, and banner stay locked (decision 68).
+        // Mac lists stay on the leading rail. A reading-margin inset here
+        // could stick after a sidebar click and shove the title and rows inward.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.size.width
-        } action: { width in
-            detailWidth = width
-        }
-        .dayruleMacReadingColumn(readingMargin, fill: colors.bg)
+        .background(colors.bg)
         #endif
         .toolbar {
             // Pushed Browse destinations replace the tab-root toolbar — repeat chrome.
@@ -1868,7 +1865,12 @@ struct ListsBrowserView: View {
             Text("Changes stay here until you sign in with your password. \(model.biometryLabel) unlocks your lists but does not connect to the server.")
                 .font(.footnote)
                 .foregroundStyle(colors.textSecondary)
+                // Mac NavigationSplitView measures this inset at a near-zero
+                // width. Vertical fixedSize then grows the banner to ~1400pt
+                // and the split sticks taller than the window.
+                #if !os(macOS)
                 .fixedSize(horizontal: false, vertical: true)
+                #endif
             Button("Sign in to sync") {
                 model.showSignInGate()
             }
@@ -3099,3 +3101,4 @@ private struct PinnedListAddBar: View {
         }
     }
 }
+

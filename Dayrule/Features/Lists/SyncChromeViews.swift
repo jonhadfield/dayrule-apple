@@ -16,6 +16,8 @@ struct SyncStatusChrome: View {
 }
 
 /// "Update Dayrule" banner; isolated so only this row tracks `needsUpdate`.
+/// Phone Browse keeps this as a list row. Split layouts use the top inset
+/// so the full sentence is not clipped in the narrow sidebar.
 struct SyncNeedsUpdateBanner: View {
     @Bindable var model: AppModel
     var colors: DayruleColors
@@ -32,6 +34,51 @@ struct SyncNeedsUpdateBanner: View {
                 .transition(.dayruleBanner)
                 .listRowBackground(rowBackground ?? colors.bg)
                 .listRowSeparator(hideSeparator ? .hidden : .automatic)
+        }
+    }
+}
+
+/// Full-width update strip for the split detail column.
+struct SyncNeedsUpdateBannerBar: View {
+    var colors: DayruleColors
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Tokens.Space.s) {
+            Image(systemName: "exclamationmark.circle.fill")
+                .foregroundStyle(colors.deadline)
+                .accessibilityHidden(true)
+            Text(SyncStatus.needsUpdate.label)
+                .dayruleMeta()
+                .foregroundStyle(colors.deadline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .dayruleListChromePadding(Tokens.pageMarkLeading)
+        .padding(.vertical, Tokens.Space.s)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(colors.sidebar)
+        .overlay(alignment: .bottom) {
+            colors.hairline.frame(height: 1)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(SyncStatus.needsUpdate.label)
+    }
+}
+
+/// Top update banner as a `safeAreaInset` only while presented.
+struct SyncNeedsUpdateBannerInsetHost: ViewModifier {
+    @Bindable var model: AppModel
+    var colors: DayruleColors
+
+    func body(content: Content) -> some View {
+        if model.syncStatus == .needsUpdate {
+            content.safeAreaInset(edge: .top, spacing: 0) {
+                SyncNeedsUpdateBannerBar(colors: colors)
+                    .transition(.dayruleBanner)
+            }
+            .dayruleAnimation(Motion.standard, value: model.syncStatus == .needsUpdate)
+        } else {
+            content
+                .dayruleAnimation(Motion.standard, value: model.syncStatus == .needsUpdate)
         }
     }
 }
