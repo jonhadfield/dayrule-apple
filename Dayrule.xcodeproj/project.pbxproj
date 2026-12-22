@@ -59,6 +59,7 @@
 		3471F9DBE5ED78CB6353B971 /* PasskeySignInTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC1B2CA1506B0A94695FE1E4 /* PasskeySignInTests.swift */; };
 		34FED0087086C173E8D97B31 /* World.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB9A6D321AF398DD22A708FC /* World.swift */; };
 		35B2037FC4B6BF6087528746 /* UuidV7Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21624A016DAA93040A515E60 /* UuidV7Tests.swift */; };
+		367D2F9A196C78EB5862C3CF /* GateUITestAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F7343132470C99A68563F77 /* GateUITestAuth.swift */; };
 		372B27D99B0DDB1039654C5F /* PasswordValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C247FD0C501C955CA797ECD /* PasswordValidation.swift */; };
 		3BEF58DEB560F032C06DA013 /* PinnedPaperAddBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BAF3E526A3ABB12DD2902CB /* PinnedPaperAddBar.swift */; };
 		3F451E3DB3CDA87366E1BED6 /* DeviceUnlockPrefs.swift in Sources */ = {isa = PBXBuildFile; fileRef = C942B430CC88069BEDE2588C /* DeviceUnlockPrefs.swift */; };
@@ -368,6 +369,7 @@
 		6CE93B71E4258F313852B837 /* OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = OFL.txt; sourceTree = "<group>"; };
 		6D337586253A70A693AAB9D6 /* PrivacyCoverAndIdleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyCoverAndIdleTests.swift; sourceTree = "<group>"; };
 		6F60414FCD654000D6F6DF80 /* Change.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Change.swift; sourceTree = "<group>"; };
+		6F7343132470C99A68563F77 /* GateUITestAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GateUITestAuth.swift; sourceTree = "<group>"; };
 		6FCEB0603F98391154252BCD /* PasskeySignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasskeySignIn.swift; sourceTree = "<group>"; };
 		7002250834D980A75C6C5150 /* FieldStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldStyle.swift; sourceTree = "<group>"; };
 		700481EED908EB25793C7A91 /* DayruleWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = DayruleWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -569,6 +571,7 @@
 				86C9326AC09BFCFB95F9AE84 /* AppStoreScreenshotTests.swift */,
 				7DE21753A05A35B9730B40C7 /* DayruleUITests.swift */,
 				EF3CBA3B43D3A030CD264323 /* DuoUnlockedChromeTests.swift */,
+				6F7343132470C99A68563F77 /* GateUITestAuth.swift */,
 				A5C56A8FF9B8F8902EBAE14A /* SyncUITests.swift */,
 			);
 			path = DayruleUITests;
@@ -1297,6 +1300,7 @@
 				BFE616BF9A2B6033405871D3 /* AppStoreScreenshotTests.swift in Sources */,
 				A6F39760ED287B256E9BD8FE /* DayruleUITests.swift in Sources */,
 				9630E39A9B748604114CECCB /* DuoUnlockedChromeTests.swift in Sources */,
+				367D2F9A196C78EB5862C3CF /* GateUITestAuth.swift in Sources */,
 				ECE9B1AC9008964009DD6614 /* SyncUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

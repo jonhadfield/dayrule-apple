@@ -137,32 +137,17 @@ final class AppStoreScreenshotTests: XCTestCase {
         let emailField = app.descendants(matching: .any)["gate.email"]
         let passwordField = app.descendants(matching: .any)["gate.password"]
 
-        if isUnlocked(app) {
+        if isUnlocked(app) || todayTab.waitForExistence(timeout: 3) || isUnlocked(app) {
             // continue
-        } else if todayTab.waitForExistence(timeout: 3) || isUnlocked(app) {
-            // continue
-        } else if emailField.waitForExistence(timeout: 25) {
-            emailField.tap()
-            if let v = emailField.value as? String, !v.isEmpty, v != "Email" {
-                let clear = String(repeating: XCUIKeyboardKey.delete.rawValue, count: v.count)
-                emailField.typeText(clear)
-            }
-            emailField.typeText(email)
-            passwordField.tap()
-            passwordField.typeText(password)
-            let stay = app.switches["gate.stayUnlocked"]
-            if stay.exists, stay.value as? String != "1" {
-                stay.tap()
-            }
-            app.buttons["gate.signIn"].tap()
-        } else if passwordField.waitForExistence(timeout: 5) {
-            passwordField.tap()
-            passwordField.typeText(password)
-            if app.buttons["gate.signIn"].exists {
-                app.buttons["gate.signIn"].tap()
-            } else if app.buttons["Unlock"].exists {
-                app.buttons["Unlock"].tap()
-            }
+        } else if emailField.waitForExistence(timeout: 25)
+            || passwordField.waitForExistence(timeout: 5)
+        {
+            GateUITestAuth.signInIfNeeded(
+                app: app,
+                email: email,
+                password: password,
+                stayUnlocked: true
+            )
         } else {
             dumpDebug(app, out: out, tag: "no-gate")
             XCTFail("neither sign-in nor unlock UI appeared — see debug-no-gate.*")
