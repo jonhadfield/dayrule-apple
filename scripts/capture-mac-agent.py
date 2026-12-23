@@ -156,15 +156,24 @@ def ensure_helpers() -> None:
 import Cocoa
 let opts: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
 guard let info = CGWindowListCopyWindowInfo(opts, kCGNullWindowID) as? [[String: Any]] else { exit(1) }
+var bestID = 0
+var bestArea = 0.0
 for w in info {
   let owner = w[kCGWindowOwnerName as String] as? String ?? ""
   let layer = w[kCGWindowLayer as String] as? Int ?? -1
-  if owner == "Dayrule", layer == 0 {
-    print(w[kCGWindowNumber as String] as? Int ?? 0)
-    exit(0)
+  guard owner == "Dayrule", layer == 0 else { continue }
+  let bounds = w[kCGWindowBounds as String] as? [String: Any] ?? [:]
+  let width = bounds["Width"] as? Double ?? 0
+  let height = bounds["Height"] as? Double ?? 0
+  let area = width * height
+  if area > bestArea {
+    bestArea = area
+    bestID = w[kCGWindowNumber as String] as? Int ?? 0
   }
 }
-exit(2)
+if bestID == 0 { exit(2) }
+print(bestID)
+exit(0)
 """
         )
         sh("swiftc", str(src), "-o", str(WINID), "-framework", "Cocoa")
