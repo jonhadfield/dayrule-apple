@@ -172,8 +172,14 @@ enum Tokens {
     static let badgeSize: CGFloat = 28
 
     /// Side margin that centres content in `readingMaxWidth` on wide windows.
-    static func readingMargin(width: CGFloat, compact: Bool) -> CGFloat {
-        guard !compact else { return 0 }
+    /// Split layouts with a visible sidebar keep the leading rail so the list
+    /// stays next to the menu instead of floating in the detail column.
+    static func readingMargin(
+        width: CGFloat,
+        compact: Bool,
+        leadingRail: Bool = false
+    ) -> CGFloat {
+        guard !compact, !leadingRail else { return 0 }
         return max(0, (width - readingMaxWidth) / 2)
     }
 }

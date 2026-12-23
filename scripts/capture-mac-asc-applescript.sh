@@ -305,18 +305,15 @@ tell application "System Events"
       end repeat
     end try
     delay 0.2
-    -- Mac SwiftUI leaves Sign in untitled; the wide primary button is Sign in.
+    -- Fill from Passwords is also full-width and sits above Sign in.
     set ui to entire contents of window 1
     set signed to false
     repeat with e in ui
       try
-        if (class of e as string) is "button" then
-          set s to size of e
-          if (item 1 of s) > 300 then
-            click e
-            set signed to true
-            exit repeat
-          end if
+        if (value of attribute "AXIdentifier" of e as string) is "gate.signIn" then
+          click e
+          set signed to true
+          exit repeat
         end if
       end try
     end repeat

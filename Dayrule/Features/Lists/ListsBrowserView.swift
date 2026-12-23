@@ -716,6 +716,10 @@ struct ListsBrowserView: View {
                                 onOpenProject: { id in orgPath.append(.project(id)) },
                                 orgDrafts: orgDrafts
                             )
+                            .environment(
+                                \.dayruleLeadingListRail,
+                                !isCompact && columnVisibility != .detailOnly
+                            )
                             .toolbar {
                                 chromeToolbar(
                                     colors: colors,
@@ -729,6 +733,10 @@ struct ListsBrowserView: View {
                                 onOpenProject: { projectId in orgPath.append(.project(projectId)) },
                                 orgDrafts: orgDrafts
                             )
+                            .environment(
+                                \.dayruleLeadingListRail,
+                                !isCompact && columnVisibility != .detailOnly
+                            )
                             .toolbar {
                                 chromeToolbar(
                                     colors: colors,
@@ -741,6 +749,10 @@ struct ListsBrowserView: View {
             .modifier(SyncNeedsUpdateBannerInsetHost(model: model, colors: colors))
             // After the inset so the strip inherits the iPad reading column.
             .environment(\.dayruleReadingMargin, readingMargin)
+            .environment(
+                \.dayruleLeadingListRail,
+                !isCompact && columnVisibility != .detailOnly
+            )
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 ListNoticeHost(model: model)
             }
@@ -1425,9 +1437,14 @@ struct ListsBrowserView: View {
         }
     }
 
-    /// Centres the list in a reading column on wide iPad windows. Mac lists stay leading.
+    /// Centres the list in a reading column on wide iPad windows. Mac lists
+    /// and iPad split layouts with a visible sidebar stay on the leading rail.
     private var readingMargin: CGFloat {
-        Tokens.readingMargin(width: detailWidth, compact: isCompact)
+        Tokens.readingMargin(
+            width: detailWidth,
+            compact: isCompact,
+            leadingRail: !isCompact && columnVisibility != .detailOnly
+        )
     }
 
     /// Inbox / Today / Backlog / Scheduled — same lists that used to host inline Add.

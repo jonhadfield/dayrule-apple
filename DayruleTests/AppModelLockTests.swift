@@ -172,6 +172,26 @@ struct AppModelLockTests {
     }
 
     @MainActor
+    @Test("UI-test unlock ends launch restore so Lock shows the gate")
+    func uiTestUnlockClearsRestoringSession() async throws {
+        try await withMemoryKeychain {
+            Primitives.ready()
+            let model = AppModel()
+            #expect(model.isRestoringSession)
+
+            await model.testingOpenEmptyUnlockedVault()
+
+            #expect(model.phase == .unlocked)
+            #expect(!model.isRestoringSession)
+
+            await model.lock()
+
+            #expect(model.phase == .locked)
+            #expect(!model.isRestoringSession)
+        }
+    }
+
+    @MainActor
     @Test("cancelSecondStep drops planted KEK pending state")
     func cancelSecondStepClearsPendingKek() async throws {
         try await withMemoryKeychain {

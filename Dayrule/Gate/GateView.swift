@@ -95,6 +95,7 @@ struct GateView: View {
         }
         .dayruleAnimation(Motion.screen, value: screen)
         .task {
+            defer { model.finishRestoringSession() }
             #if DEBUG
             if ProcessInfo.processInfo.environment["DAYRULE_UI_TEST_UNLOCKED"] == "1" {
                 await model.testingOpenEmptyUnlockedVault()

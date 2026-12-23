@@ -16,10 +16,10 @@ enum GateUITestAuth {
         password: String,
         stayUnlocked: Bool = false
     ) {
-        if isUnlocked(app) { return }
-
         let emailField = app.descendants(matching: .any)["gate.email"]
         let passwordField = app.descendants(matching: .any)["gate.password"]
+        let gateVisible = emailField.exists || passwordField.exists
+        if isUnlocked(app) && !gateVisible { return }
 
         if emailField.waitForExistence(timeout: 25) {
             paste(email, into: emailField, in: app)

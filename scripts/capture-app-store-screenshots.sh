@@ -3,11 +3,17 @@
 # Usage: scripts/capture-app-store-screenshots.sh [path/to/creds]
 # Default creds: agent-creds.txt (not App Review creds.txt). See docs/agent-test-account.md
 # Env:   CAPTURE=iphone|ipad|macos|all  (default: all)
+#        SEED=1     force dense seed even when the agent vault is already populated
+#        KEEP_SHOTS=1  keep existing PNGs (default deletes them first)
+#        IPHONE_DEST / IPAD_DEST / MAC_DEST  override xcodebuild destinations
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CREDS="${1:-$ROOT/agent-creds.txt}"
 OUT="${SCREENSHOT_DIR:-$ROOT/docs/app-store-screenshots}"
 CAPTURE="${CAPTURE:-all}"
+SEED="${SEED:-0}"
+KEEP_SHOTS="${KEEP_SHOTS:-0}"
+DERIVED="${DERIVED_DATA:-/tmp/dayrule-asc-dd}"
 mkdir -p "$OUT/iphone" "$OUT/ipad" "$OUT/macos"
 CFG=/tmp/dayrule-asc-capture.json
 
@@ -17,25 +23,56 @@ if [[ ! -f "$CREDS" ]]; then
 fi
 EMAIL="$(grep -v '^[[:space:]]*$' "$CREDS" | sed -n '1p')"
 PASSWORD="$(grep -v '^[[:space:]]*$' "$CREDS" | sed -n '2p')"
-echo "capturing as ${EMAIL} (CAPTURE=$CAPTURE)"
+echo "capturing as ${EMAIL} (CAPTURE=$CAPTURE SEED=$SEED)"
 
 write_cfg() {
   local dir="$1"
-  python3 - "$CFG" "$EMAIL" "$PASSWORD" "$dir" <<'PY'
+  python3 - "$CFG" "$EMAIL" "$PASSWORD" "$dir" "$SEED" <<'PY'
 import json, sys
-path, email, password, out = sys.argv[1:5]
+path, email, password, out, seed = sys.argv[1:6]
 with open(path, "w") as f:
-    json.dump({"email": email, "password": password, "outDir": out}, f)
+    json.dump({
+        "email": email,
+        "password": password,
+        "outDir": out,
+        "skipSeed": seed.strip().lower() not in ("1", "true", "yes"),
+    }, f)
 PY
   chmod 600 "$CFG"
 }
 
-IPHONE_DEST='platform=iOS Simulator,name=iPhone 16 Pro,OS=18.0'
-IPAD_DEST='platform=iOS Simulator,name=iPad Pro 13-inch (M4),OS=18.0'
-MAC_DEST='platform=macOS'
+IPHONE_DEST="${IPHONE_DEST:-platform=iOS Simulator,name=iPhone 16 Pro,OS=18.0}"
+IPAD_DEST="${IPAD_DEST:-platform=iOS Simulator,name=iPad Pro 13-inch (M4),OS=18.0}"
+MAC_DEST="${MAC_DEST:-platform=macOS}"
+
+BUILT_IOS=0
+BUILT_MAC=0
+
+build_for() {
+  local dest="$1" kind="$2"
+  if [[ "$kind" == "ios" && "$BUILT_IOS" == 1 ]]; then
+    return
+  fi
+  if [[ "$kind" == "mac" && "$BUILT_MAC" == 1 ]]; then
+    return
+  fi
+  echo "→ build-for-testing ($dest)"
+  xcodebuild \
+    -project "$ROOT/Dayrule.xcodeproj" \
+    -scheme Dayrule \
+    -destination "$dest" \
+    -derivedDataPath "$DERIVED" \
+    -only-testing:DayruleUITests/AppStoreScreenshotTests/testCaptureScreenshots \
+    build-for-testing
+  if [[ "$kind" == "ios" ]]; then
+    BUILT_IOS=1
+  else
+    BUILT_MAC=1
+  fi
+}
 
 run() {
-  local dest="$1" subdir="$2"
+  local dest="$1" subdir="$2" kind="$3"
   local dir="$OUT/$subdir"
   # Mac UITest runner is sandboxed and cannot write into the repo docs/ tree;
   # capture into /tmp then copy PNGs across.
@@ -44,15 +81,19 @@ run() {
     work="/tmp/dayrule-asc-macos"
   fi
   mkdir -p "$dir" "$work"
-  rm -f "$dir"/*.png "$work"/*.png
+  if [[ "$KEEP_SHOTS" != "1" ]]; then
+    rm -f "$dir"/*.png "$work"/*.png
+  fi
   write_cfg "$work"
+  build_for "$dest" "$kind"
   echo "→ $subdir ($dest) work=$work"
   xcodebuild \
     -project "$ROOT/Dayrule.xcodeproj" \
     -scheme Dayrule \
     -destination "$dest" \
+    -derivedDataPath "$DERIVED" \
     -only-testing:DayruleUITests/AppStoreScreenshotTests/testCaptureScreenshots \
-    test
+    test-without-building
   if [[ "$work" != "$dir" ]]; then
     cp -f "$work"/*.png "$dir"/ 2>/dev/null || true
   fi
@@ -69,9 +110,9 @@ want() {
   [[ "$CAPTURE" == "all" || "$CAPTURE" == "$1" ]]
 }
 
-want iphone && run "$IPHONE_DEST" iphone
-want ipad && run "$IPAD_DEST" ipad
-want macos && run "$MAC_DEST" macos
+want iphone && run "$IPHONE_DEST" iphone ios
+want ipad && run "$IPAD_DEST" ipad ios
+want macos && run "$MAC_DEST" macos mac
 
 # iPad capture runs in landscape so NavigationSplitView is side-by-side (portrait
 # overlays the sidebar on the list). XCUIScreen still writes a portrait buffer —

@@ -83,6 +83,10 @@ private struct DayruleReadingMarginKey: EnvironmentKey {
     static let defaultValue: CGFloat = 0
 }
 
+private struct DayruleLeadingListRailKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 private struct DayruleTextSizeBumpKey: EnvironmentKey {
     /// iOS Settings text size; Mac stays on the shipped baseline (0).
     static let defaultValue: CGFloat = 0
@@ -100,6 +104,13 @@ extension EnvironmentValues {
     var dayruleReadingMargin: CGFloat {
         get { self[DayruleReadingMarginKey.self] }
         set { self[DayruleReadingMarginKey.self] = newValue }
+    }
+
+    /// True when a split sidebar sits beside the detail column. Lists then
+    /// stay on the leading rail instead of centering a reading column.
+    var dayruleLeadingListRail: Bool {
+        get { self[DayruleLeadingListRailKey.self] }
+        set { self[DayruleLeadingListRailKey.self] = newValue }
     }
 
     /// Extra points on fixed list type (iOS Small/Medium/Large). 0 on Mac.

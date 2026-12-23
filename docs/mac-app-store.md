@@ -44,7 +44,8 @@ and `MIN_MACOS_BUILD` **35**.
    (`agent-creds.txt` — see `docs/agent-test-account.md`). Needs
    **Accessibility** for Terminal/your shell (System Settings → Privacy &
    Security → Accessibility) — Cursor’s integrated shell often lacks it.
-   Kill any hung `Dayrule` / UITest `debugserver` before re-running.
+   Recapture skips dense seed unless `SEED=1`. A stay-unlocked Debug session
+   skips the password gate. Quit any other Mac Dayrule before re-running.
    Handles the DEBUG gate with Advanced collapsed (email + password;
    production API is the default), dismisses password autofill, and waits
    for Kitchen before writing PNGs to `docs/app-store-screenshots/macos/`.
