@@ -97,11 +97,24 @@ run() {
   if [[ "$work" != "$dir" ]]; then
     cp -f "$work"/*.png "$dir"/ 2>/dev/null || true
   fi
-  local n
+  local n missing=0
   n="$(ls -1 "$dir"/*.png 2>/dev/null | wc -l | tr -d ' ')"
   echo "wrote $n pngs in $dir"
-  if [[ "$n" -lt 1 ]]; then
-    echo "no screenshots produced" >&2
+  local required=()
+  case "$subdir" in
+    iphone) required=(01-today 02-inbox 03-scheduled 04-browse 05-project-kitchen 06-editor-checklist 07-when) ;;
+    ipad) required=(01-today 02-inbox 03-scheduled 04-backlog 05-project-kitchen 06-editor-checklist 07-when) ;;
+    macos) required=(01-today 02-inbox 03-scheduled 04-backlog 05-project-kitchen 06-editor-checklist) ;;
+  esac
+  local stem
+  for stem in "${required[@]}"; do
+    if [[ ! -f "$dir/$stem.png" ]]; then
+      echo "missing screenshot: $dir/$stem.png" >&2
+      missing=1
+    fi
+  done
+  if [[ "$n" -lt 1 || "$missing" -ne 0 ]]; then
+    echo "incomplete screenshot set in $dir" >&2
     exit 1
   fi
 }

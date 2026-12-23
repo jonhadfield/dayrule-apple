@@ -76,6 +76,7 @@ struct DesignSystemTests {
         #expect(Tokens.pageChromeLeading == Tokens.Space.s)
         #expect(Tokens.pageMarkLeading == 10)
         #expect(Tokens.iosRegularListSystemLeading == 0)
+        #expect(Tokens.iosCompactListSystemLeading == 0)
         #expect(Tokens.iosCompactLockLeadingNudge == 0)
         #expect(Tokens.macSheetListSystemLeading == 8.5)
         #expect(Tokens.macSheetRowLeading == 12.5)
@@ -83,7 +84,14 @@ struct DesignSystemTests {
         #expect(Tokens.pageChromeLeading == Tokens.listChromeInset)
         #expect(Tokens.pageMarkLeading == Tokens.rowInset + Tokens.listMarkCircleLeading)
         #expect(Tokens.iosRegularListSystemLeading == 4)
-        #expect(Tokens.iosCompactLockLeadingNudge == -10)
+        if #available(iOS 26, *) {
+            #expect(Tokens.iosCompactListSystemLeading == 0)
+            #expect(Tokens.iosCompactLockLeadingNudge == -10)
+        } else {
+            #expect(Tokens.iosCompactListSystemLeading == 4)
+            #expect(Tokens.iosCompactLockLeadingNudge == 1)
+        }
+        #expect(Tokens.macScheduledDayLeading == Tokens.rowInset + Tokens.listMarkCircleLeading)
         #endif
         #expect(Tokens.readingMargin(width: 1032, compact: false) == 156)
         #expect(Tokens.readingMargin(width: 1032, compact: true) == 0)

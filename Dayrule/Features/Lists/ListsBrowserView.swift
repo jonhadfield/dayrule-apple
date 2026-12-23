@@ -1758,6 +1758,7 @@ struct ListsBrowserView: View {
                 .accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, isCompact ? Tokens.iosCompactListSystemLeading : 0)
         .padding(.top, Tokens.Space.m)
         .padding(.bottom, Tokens.Space.s)
         .listRowInsets(EdgeInsets())

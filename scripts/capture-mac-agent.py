@@ -8,13 +8,15 @@ agent vault). Never uses App Review creds.
 Env:
   SEED=1 — force dense re-seed. Default is skip seed when the agent vault
     already has Kitchen / sample titles (recapture used to stack duplicates).
-  SKIP_SEED=1 — explicit skip, same as the recapture default.
+  SKIP_SEED=1 — explicit skip. Never seeds, even if Today looks sparse
+    or the sparsity probe fails.
   KEEP_SHOTS=1 — do not delete existing PNGs at start (retry Kitchen etc.).
   ONLY_SHOTS=05,06 — comma list of shot stems to capture (implies KEEP_SHOTS).
   DAYRULE_APP — path to Debug Dayrule.app (else newest DerivedData Debug).
   SCREENSHOT_DIR — output directory (default docs/app-store-screenshots/macos).
   Capture launches Debug Dayrule with DAYRULE_ASC_CAPTURE=1 so the editor
   shot does not autofocus or select the title.
+  A stay-unlocked restore is reused only when Settings shows the agent email.
 """
 from __future__ import annotations
 
@@ -524,10 +526,19 @@ if mode == "value" {
   guard let el = find(root, id: want) else {
     fputs("missing \(want)\n", stderr); exit(4)
   }
-  var raw: CFTypeRef?
-  if AXUIElementCopyAttributeValue(el, kAXValueAttribute as CFString, &raw) == .success {
-    if let s = raw as? String { print(s); exit(0) }
-    if let n = raw as? NSNumber { print(n); exit(0) }
+  func axString(_ attr: CFString) -> String? {
+    var raw: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(el, attr, &raw) == .success else { return nil }
+    if let s = raw as? String, !s.isEmpty { return s }
+    if let n = raw as? NSNumber { return n.stringValue }
+    return nil
+  }
+  if let s = axString(kAXValueAttribute as CFString)
+      ?? axString("AXValueDescription" as CFString)
+      ?? axString(kAXTitleAttribute as CFString)
+      ?? axString(kAXDescriptionAttribute as CFString) {
+    print(s)
+    exit(0)
   }
   print("")
   exit(0)
@@ -977,6 +988,43 @@ def ax_center(identifier: str) -> tuple[int, int]:
 def click_ax_id(identifier: str) -> None:
     x, y = ax_center(identifier)
     hid_click(x, y)
+
+
+def ax_has(identifier: str) -> bool:
+    """True when a control with this accessibility identifier is in the tree."""
+    ensure_helpers()
+    try:
+        r = subprocess.run(
+            [str(AXHAS), identifier],
+            capture_output=True,
+            text=True,
+            timeout=3,
+        )
+    except (subprocess.TimeoutExpired, OSError):
+        return False
+    return r.returncode == 0
+
+
+def ax_value(identifier: str) -> str | None:
+    """AX value/title for a control. Never use this for secrets."""
+    ensure_helpers()
+    try:
+        r = subprocess.run(
+            [str(AXFRAME), "value", identifier],
+            capture_output=True,
+            text=True,
+            timeout=8,
+        )
+    except subprocess.TimeoutExpired:
+        return None
+    if r.returncode != 0:
+        return None
+    value = r.stdout.strip()
+    return value or None
+
+
+def emails_match(left: str, right: str) -> bool:
+    return left.strip().casefold() == right.strip().casefold()
 
 
 def sidebar_ids(prefix: str) -> list[str]:
@@ -1816,6 +1864,57 @@ def main() -> None:
         except RuntimeError:
             return False
 
+    def settings_open() -> bool:
+        return ax_has("settings.syncNow") or ax_has("settings.appearance")
+
+    def close_settings() -> None:
+        if not settings_open():
+            return
+        key_code(53)
+        time.sleep(0.3)
+
+    def open_settings() -> None:
+        if settings_open():
+            return
+        keystroke(",", command=True)
+        for _ in range(12):
+            time.sleep(0.2)
+            if settings_open():
+                return
+        raise SystemExit("Settings never opened — refusing to capture or seed")
+
+    def read_account_email() -> str | None:
+        """Open Settings and read the signed-in address. Kitchen is not identity."""
+        open_settings()
+        # Account sits below the fold; focus the sheet so page-down scrolls it.
+        if not focus_ax("settings.appearance"):
+            focus_ax("settings.syncNow")
+        for _ in range(16):
+            email_v = ax_value("settings.accountEmail")
+            if email_v and "@" in email_v:
+                return email_v
+            key_code(121)  # page down toward Account
+            time.sleep(0.2)
+        email_v = ax_value("settings.accountEmail")
+        if email_v and "@" in email_v:
+            return email_v
+        return None
+
+    def require_agent_account(expected: str) -> None:
+        found = read_account_email()
+        close_settings()
+        if not found:
+            raise SystemExit(
+                "could not read the signed-in account from Settings — "
+                "refusing to capture or seed"
+            )
+        if not emails_match(found, expected):
+            raise SystemExit(
+                "restored session is not the agent account — "
+                "sign out or quit that Dayrule, then re-run capture"
+            )
+        print("agent account verified", flush=True)
+
     already_open = False
     for _ in range(20):
         if vault_open():
@@ -1824,7 +1923,8 @@ def main() -> None:
         time.sleep(0.25)
 
     if already_open:
-        print("stay-unlocked session — skipping gate", flush=True)
+        print("stay-unlocked session — verifying agent account", flush=True)
+        require_agent_account(email)
     else:
         print("waiting for gate…")
         for i in range(40):
@@ -1832,7 +1932,8 @@ def main() -> None:
             dismiss_overlays()
             if vault_open():
                 already_open = True
-                print("vault opened during restore — skipping gate", flush=True)
+                print("vault opened during restore — verifying agent account", flush=True)
+                require_agent_account(email)
                 break
             try:
                 _, name, fields = window_probe(count_fields=True)
@@ -1930,22 +2031,21 @@ end tell
             if unlocked:
                 unlocked = True
         if unlocked:
-            # Confirm Kitchen exists (agent vault gate). Project rows omit AX labels.
+            # Kitchen is sample-data, not identity. Identity was checked in Settings.
             if name == "Kitchen" or open_project("Kitchen"):
-                print("agent vault visible (Kitchen)")
+                print("agent sample lists visible (Kitchen)")
                 kitchen_ok = True
                 break
-            # Already on a smart list with Trash in the tree — agent vault is open.
             if name in list_titles and name != "Dayrule":
-                print(f"agent vault visible ({name})")
-                kitchen_ok = True
-                break
+                print(f"lists visible ({name}); still waiting for Kitchen")
+                continue
         if (i + 1) % 5 == 0:
             print(f"  …{i+1} win={name!r}")
     if not kitchen_ok:
         raise SystemExit(
             "Kitchen never appeared — seed the agent account before capturing"
         )
+    require_agent_account(email)
     def go(list_name: str) -> None:
         """Sidebar select. After a project row, Today sometimes misses once — retry
         via Inbox, then icon + label centers."""
@@ -1981,8 +2081,14 @@ end tell
         "true",
         "yes",
     )
-    skip_seed = skip_seed_env or not force_seed
-    if skip_seed:
+    if skip_seed_env:
+        # Explicit skip wins over SEED and over the sparse-vault probe.
+        skip_seed = True
+        print("SKIP_SEED — leaving seed skipped", flush=True)
+    elif force_seed:
+        skip_seed = False
+    else:
+        skip_seed = True
         try:
             go("Today")
             titles = outline_titles()

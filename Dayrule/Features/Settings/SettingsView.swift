@@ -444,6 +444,10 @@ struct SettingsView: View {
         DayruleFormSection {
             Text(email)
                 .foregroundStyle(colors.textSecondary)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Signed in as")
+                .accessibilityValue(email)
+                .accessibilityIdentifier("settings.accountEmail")
             Button("Sign out", role: .destructive) {
                 Task {
                     signOutHasPending = await model.hasPendingChanges()

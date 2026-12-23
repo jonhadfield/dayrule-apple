@@ -303,11 +303,12 @@ final class AppStoreScreenshotTests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.4)
         }
 
-        /// Open the When sheet from a Scheduled row for the ASC shot.
-        func captureWhenSheet(from title: String) {
+        /// Open When from a visible to-do row. Sample titles move lists over time.
+        @discardableResult
+        func openWhenSheet(from title: String) -> Bool {
             dismissKeyboard()
             let row = app.staticTexts[title]
-            guard row.waitForExistence(timeout: 4) else { return }
+            guard row.waitForExistence(timeout: 3) else { return false }
             row.swipeRight()
             Thread.sleep(forTimeInterval: 0.4)
             let when = app.buttons["When"]
@@ -316,22 +317,56 @@ final class AppStoreScreenshotTests: XCTestCase {
             } else {
                 row.press(forDuration: 1.1)
                 let menuWhen = app.buttons["When…"]
-                guard menuWhen.waitForExistence(timeout: 2) else { return }
+                guard menuWhen.waitForExistence(timeout: 2) else { return false }
                 menuWhen.tap()
             }
             let sheet = app.descendants(matching: .any)["sheet.when"]
-            let opened = sheet.waitForExistence(timeout: 4)
+            return sheet.waitForExistence(timeout: 4)
                 || app.buttons["when.cancel"].waitForExistence(timeout: 2)
                 || app.navigationBars["When"].waitForExistence(timeout: 1)
-            if opened {
-                shot("07-when")
-            }
+        }
+
+        func dismissWhenSheet() {
             if app.buttons["when.cancel"].exists {
                 app.buttons["when.cancel"].tap()
             } else if app.buttons["Cancel"].exists {
                 app.buttons["Cancel"].tap()
             }
             Thread.sleep(forTimeInterval: 0.4)
+        }
+
+        /// Capture `07-when` from Scheduled when possible, otherwise Today.
+        func captureWhenSheet() {
+            let scheduledTitles = [
+                "Museum with the kids",
+                "MOT appointment",
+                "Garden centre run",
+                "Weekend market",
+                "Softball practice",
+            ]
+            let todayTitles = [
+                "Walk for twenty minutes",
+                "Order paint samples",
+                "Clear the worktop",
+                "Reply to the school email",
+            ]
+            go("scheduled")
+            for title in scheduledTitles {
+                if openWhenSheet(from: title) {
+                    shot("07-when")
+                    dismissWhenSheet()
+                    return
+                }
+            }
+            go("today")
+            for title in todayTitles {
+                if openWhenSheet(from: title) {
+                    shot("07-when")
+                    dismissWhenSheet()
+                    return
+                }
+            }
+            XCTFail("could not open When for 07-when.png")
         }
 
         /// Off-screen List rows still exist in XCUI; a 0.4s visible-only check
@@ -769,7 +804,7 @@ final class AppStoreScreenshotTests: XCTestCase {
             ], dismissWhenSheet: true)
         }
         shot("03-scheduled")
-        captureWhenSheet(from: "Museum with the kids")
+        captureWhenSheet()
 
         // Projects + area first so Browse / sidebar shots look lived-in.
         if !skipSeed {

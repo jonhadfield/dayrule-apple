@@ -46,9 +46,11 @@ scripts, Mac UI driving, etc.) uses this one.
    ```
 
    **Mac:** `scripts/capture-mac-agent.py` restores a stay-unlocked session
-   when it can, waits until Kitchen is visible (so a personal vault is never
-   captured), and writes PNGs. Recapture skips seed when the vault is already
-   populated. First seed, or a sparse vault:
+   when it can, then opens Settings and checks that the signed-in email
+   matches `agent-creds.txt`. A mismatch or a missing account email stops
+   capture and seed. Kitchen is only the sample-list wait after that.
+   Recapture skips seed when the vault is already populated. First seed, or
+   a sparse vault:
 
    ```bash
    python3 scripts/capture-mac-agent.py agent-creds.txt

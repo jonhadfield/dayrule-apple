@@ -389,6 +389,17 @@ struct ProjectDetailView: View {
         #endif
     }
 
+    /// iOS 18 compact to-do rows sit 4pt further in than this overview note
+    /// row. Shift the whole header so the calendar, notes, and progress share
+    /// the checkbox and title rails.
+    private var overviewCompactRowNudge: CGFloat {
+        #if os(iOS)
+        horizontalSizeClass == .compact ? Tokens.iosCompactListSystemLeading : 0
+        #else
+        0
+        #endif
+    }
+
     /// Notes, chip labels, and progress share the to-do title rail.
     private var overviewTitleColumnPad: CGFloat {
         overviewTitleColumn - overviewRowOriginAdjust + overviewRegularTextNudge
@@ -472,6 +483,7 @@ struct ProjectDetailView: View {
             }
             .padding(.top, Tokens.Space.xs)
             .padding(.bottom, 0)
+            .padding(.leading, overviewCompactRowNudge)
         }
     }
 

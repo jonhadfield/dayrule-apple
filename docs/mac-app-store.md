@@ -45,7 +45,8 @@ and `MIN_MACOS_BUILD` **35**.
    **Accessibility** for Terminal/your shell (System Settings → Privacy &
    Security → Accessibility) — Cursor’s integrated shell often lacks it.
    Recapture skips dense seed unless `SEED=1`. A stay-unlocked Debug session
-   skips the password gate. Quit any other Mac Dayrule before re-running.
+   skips the password gate only after Settings shows the agent email from
+   `agent-creds.txt`. Quit any other Mac Dayrule before re-running.
    Handles the DEBUG gate with Advanced collapsed (email + password;
    production API is the default), dismisses password autofill, and waits
    for Kitchen before writing PNGs to `docs/app-store-screenshots/macos/`.
