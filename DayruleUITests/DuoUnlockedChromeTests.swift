@@ -50,34 +50,15 @@ final class DuoUnlockedChromeTests: XCTestCase {
         app.launchEnvironment["DAYRULE_API"] = "https://dayrule.app"
         app.launch()
 
-        let emailField = app.descendants(matching: .any)["gate.email"]
-        let passwordField = app.descendants(matching: .any)["gate.password"]
-
         if isUnlocked(app) {
             // already in
-        } else if emailField.waitForExistence(timeout: 25) {
-            emailField.tap()
-            if let v = emailField.value as? String, !v.isEmpty, v != "Email" {
-                emailField.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: v.count))
-            }
-            emailField.typeText(cfg.email)
-            passwordField.tap()
-            passwordField.typeText(cfg.password)
-            let stay = app.switches["gate.stayUnlocked"]
-            if stay.exists, stay.value as? String != "1" {
-                stay.tap()
-            }
-            app.buttons["gate.signIn"].tap()
-        } else if passwordField.waitForExistence(timeout: 8) {
-            passwordField.tap()
-            passwordField.typeText(cfg.password)
-            if app.buttons["gate.signIn"].exists {
-                app.buttons["gate.signIn"].tap()
-            } else if app.buttons["Unlock"].exists {
-                app.buttons["Unlock"].tap()
-            }
         } else {
-            XCTFail("gate UI missing")
+            GateUITestAuth.signInIfNeeded(
+                app: app,
+                email: cfg.email,
+                password: cfg.password,
+                stayUnlocked: true
+            )
         }
 
         var ready = false

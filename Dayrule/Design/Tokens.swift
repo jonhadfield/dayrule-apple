@@ -90,19 +90,26 @@ enum Tokens {
         #endif
     }
     /// AppKit plain `List` leading bias vs chrome drawn outside the table (Mac).
-    /// Phone compact lists have no extra system inset, so chrome and rows share
-    /// `rowInset`. iPad regular plain Lists sit 4pt further in (iOS 26 measure).
+    /// iOS 26 compact lists share `rowInset` with chrome. iOS 18 compact lists
+    /// and iPad regular lists sit 4pt further in.
     #if os(macOS)
     /// Tuned so pinned Add’s disc shares the checkbox column centre (system
     /// table inset + `rowInset`), measured against Mac plain Lists.
     static let macListSystemLeading: CGFloat = 30
     static let iosRegularListSystemLeading: CGFloat = 0
+    static let iosCompactListSystemLeading: CGFloat = 0
     #else
     static let macListSystemLeading: CGFloat = 0
     /// Extra leading inside iPad regular `List` rows versus chrome drawn
     /// outside the table. Applied by `dayruleListChromePadding` when the
     /// horizontal size class is regular.
     static let iosRegularListSystemLeading: CGFloat = 4
+    /// Extra leading inside compact iPhone `List` rows on iOS 18. iOS 26
+    /// compact lists already share the chrome rail.
+    static var iosCompactListSystemLeading: CGFloat {
+        if #available(iOS 26, *) { return 0 }
+        return 4
+    }
     #endif
     /// Horizontal inset for pinned Add / selection chrome so the leading mark
     /// column (centre) lines up with checkboxes inside the list.
@@ -123,11 +130,15 @@ enum Tokens {
     /// Leading inset that puts page titles and the sync banner on the
     /// checkbox circle’s left edge (`pageChromeLeading` + mark pad).
     static var pageMarkLeading: CGFloat { pageChromeLeading + listMarkCircleLeading }
-    /// iPhone navigation toolbar places the 30pt lock at 23pt. Offset it so the
-    /// circle centre sits on the checkbox / Add disc centre. iPad lock sits
-    /// trailing.
+    /// iPhone navigation toolbar lock offset so the circle centre sits on the
+    /// checkbox / Add disc centre. iOS 26 places the 30pt lock at 23pt (−10).
+    /// iOS 18 places it further left; +1 lands on the checkbox centre after
+    /// compact rows sit 4pt further in. iPad lock sits trailing.
     #if os(iOS)
-    static let iosCompactLockLeadingNudge: CGFloat = -10
+    static var iosCompactLockLeadingNudge: CGFloat {
+        if #available(iOS 26, *) { return -10 }
+        return 1
+    }
     #else
     static let iosCompactLockLeadingNudge: CGFloat = 0
     #endif
@@ -172,8 +183,14 @@ enum Tokens {
     static let badgeSize: CGFloat = 28
 
     /// Side margin that centres content in `readingMaxWidth` on wide windows.
-    static func readingMargin(width: CGFloat, compact: Bool) -> CGFloat {
-        guard !compact else { return 0 }
+    /// Split layouts with a visible sidebar keep the leading rail so the list
+    /// stays next to the menu instead of floating in the detail column.
+    static func readingMargin(
+        width: CGFloat,
+        compact: Bool,
+        leadingRail: Bool = false
+    ) -> CGFloat {
+        guard !compact, !leadingRail else { return 0 }
         return max(0, (width - readingMaxWidth) / 2)
     }
 }

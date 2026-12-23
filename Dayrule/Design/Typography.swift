@@ -83,6 +83,10 @@ private struct DayruleReadingMarginKey: EnvironmentKey {
     static let defaultValue: CGFloat = 0
 }
 
+private struct DayruleLeadingListRailKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 private struct DayruleTextSizeBumpKey: EnvironmentKey {
     /// iOS Settings text size; Mac stays on the shipped baseline (0).
     static let defaultValue: CGFloat = 0
@@ -102,6 +106,13 @@ extension EnvironmentValues {
         set { self[DayruleReadingMarginKey.self] = newValue }
     }
 
+    /// True when a split sidebar sits beside the detail column. Lists then
+    /// stay on the leading rail instead of centering a reading column.
+    var dayruleLeadingListRail: Bool {
+        get { self[DayruleLeadingListRailKey.self] }
+        set { self[DayruleLeadingListRailKey.self] = newValue }
+    }
+
     /// Extra points on fixed list type (iOS Small/Medium/Large). 0 on Mac.
     var dayruleTextSizeBump: CGFloat {
         get { self[DayruleTextSizeBumpKey.self] }
@@ -112,8 +123,9 @@ extension EnvironmentValues {
 /// Horizontal inset for chrome that sits outside a list (title, Add, banner,
 /// selection). iOS lists already take `dayruleReadingMargin` via
 /// `contentMargins`; this adds the same margin so chrome stays on the reading
-/// column. iPad regular lists also add `iosRegularListSystemLeading`. Mac
-/// chrome uses the base inset only. Mac detail lists stay on the leading rail.
+/// column. iPad regular lists add `iosRegularListSystemLeading`. iOS 18
+/// compact lists add `iosCompactListSystemLeading`. Mac chrome uses the base
+/// inset only. Mac detail lists stay on the leading rail.
 private struct DayruleListChromePadding: ViewModifier {
     var base: CGFloat
     @Environment(\.dayruleReadingMargin) private var readingMargin
@@ -127,7 +139,7 @@ private struct DayruleListChromePadding: ViewModifier {
         #else
         let extra = horizontalSizeClass == .regular
             ? Tokens.iosRegularListSystemLeading
-            : 0
+            : Tokens.iosCompactListSystemLeading
         content.padding(.horizontal, base + extra + readingMargin)
         #endif
     }

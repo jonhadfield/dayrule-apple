@@ -11,6 +11,7 @@ struct AreaDetailView: View {
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dayruleLeadingListRail) private var leadingListRail
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
@@ -44,7 +45,11 @@ struct AreaDetailView: View {
     }
 
     private var readingMargin: CGFloat {
-        Tokens.readingMargin(width: detailWidth, compact: isCompact)
+        Tokens.readingMargin(
+            width: detailWidth,
+            compact: isCompact,
+            leadingRail: leadingListRail
+        )
     }
 
     var body: some View {

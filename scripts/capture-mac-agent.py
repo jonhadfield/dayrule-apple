@@ -6,12 +6,17 @@ AX tree — gate is selecting Kitchen via coordinates under Trash (seeded
 agent vault). Never uses App Review creds.
 
 Env:
-  SKIP_SEED=1 — skip dense re-seed/dedupe when the agent vault is already
-  populated (avoids hangs on org dedupe during ASC refresh).
+  SEED=1 — force dense re-seed. Default is skip seed when the agent vault
+    already has Kitchen / sample titles (recapture used to stack duplicates).
+  SKIP_SEED=1 — explicit skip. Never seeds, even if Today looks sparse
+    or the sparsity probe fails.
   KEEP_SHOTS=1 — do not delete existing PNGs at start (retry Kitchen etc.).
   ONLY_SHOTS=05,06 — comma list of shot stems to capture (implies KEEP_SHOTS).
   DAYRULE_APP — path to Debug Dayrule.app (else newest DerivedData Debug).
   SCREENSHOT_DIR — output directory (default docs/app-store-screenshots/macos).
+  Capture launches Debug Dayrule with DAYRULE_ASC_CAPTURE=1 so the editor
+  shot does not autofocus or select the title.
+  A stay-unlocked restore is reused only when Settings shows the agent email.
 """
 from __future__ import annotations
 
@@ -35,16 +40,62 @@ RCLICK = Path("/tmp/dayrule-rclick")
 AXFOCUS = Path("/tmp/dayrule-axfocus")
 AXPRESS = Path("/tmp/dayrule-axpress")
 AXHAS = Path("/tmp/dayrule-axhas")
+AXFRAME = Path("/tmp/dayrule-axidframe")
+AXTITLES = Path("/tmp/dayrule-axtitles")
 API = "https://dayrule.app"
 
 
-def run_as(script: str) -> str:
-    r = subprocess.run(
-        ["osascript", "-e", script], capture_output=True, text=True
-    )
+def run_as(script: str, timeout: float = 20) -> str:
+    try:
+        r = subprocess.run(
+            ["osascript", "-e", script],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as e:
+        raise RuntimeError("osascript timed out") from e
     if r.returncode:
         raise RuntimeError(r.stderr.strip() or r.stdout.strip() or "osascript failed")
     return r.stdout.strip()
+
+
+def mac_dayrule_commands() -> list[tuple[int, str]]:
+    """Mac Dayrule PIDs only. Simulator processes are left alone."""
+    r = subprocess.run(
+        ["ps", "-axo", "pid=,command="], capture_output=True, text=True
+    )
+    rows: list[tuple[int, str]] = []
+    for line in r.stdout.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        pid_s, _, cmd = s.partition(" ")
+        if "CoreSimulator" in cmd:
+            continue
+        if "/Dayrule.app/Contents/MacOS/Dayrule" in cmd and "DayruleWidget" not in cmd:
+            rows.append((int(pid_s), cmd))
+    return rows
+
+
+def prepare_mac_dayrule(app: Path) -> None:
+    """Quit a leftover capture Debug build. Never kill another Mac Dayrule."""
+    needle = str((app / "Contents/MacOS/Dayrule").resolve())
+    foreign: list[str] = []
+    ours: list[int] = []
+    for pid, cmd in mac_dayrule_commands():
+        if needle in cmd or str(app.resolve()) in cmd:
+            ours.append(pid)
+        else:
+            foreign.append(cmd.split(" ", 1)[0])
+    if foreign:
+        raise SystemExit(
+            "another Mac Dayrule is running; quit it yourself before capture"
+        )
+    for pid in ours:
+        subprocess.run(["kill", "-TERM", str(pid)], check=False)
+    if ours:
+        time.sleep(1)
 
 
 def sh(*args: str) -> None:
@@ -189,8 +240,20 @@ func find(_ root: AXUIElement, id: String, depth: Int = 0) -> AXUIElement? {
   return nil
 }
 
-let apps = NSRunningApplication.runningApplications(withBundleIdentifier: "uk.co.lessknown.dayrule")
-guard let app = apps.first else { fputs("Dayrule not running\n", stderr); exit(3) }
+func macDayrule() -> NSRunningApplication? {
+  for app in NSRunningApplication.runningApplications(
+    withBundleIdentifier: "uk.co.lessknown.dayrule"
+  ) {
+    let path = app.executableURL?.path ?? ""
+    if path.contains("/Dayrule.app/Contents/MacOS/Dayrule"),
+       !path.contains("/CoreSimulator/") {
+      return app
+    }
+  }
+  return nil
+}
+
+guard let app = macDayrule() else { fputs("Dayrule not running\n", stderr); exit(3) }
 let appEl = AXUIElementCreateApplication(app.processIdentifier)
 guard let target = find(appEl, id: want) else {
   fputs("missing \(want)\n", stderr); exit(4)
@@ -257,8 +320,20 @@ func find(_ root: AXUIElement, depth: Int = 0) -> AXUIElement? {
   return nil
 }
 
-let apps = NSRunningApplication.runningApplications(withBundleIdentifier: "uk.co.lessknown.dayrule")
-guard let app = apps.first else { fputs("Dayrule not running\n", stderr); exit(3) }
+func macDayrule() -> NSRunningApplication? {
+  for app in NSRunningApplication.runningApplications(
+    withBundleIdentifier: "uk.co.lessknown.dayrule"
+  ) {
+    let path = app.executableURL?.path ?? ""
+    if path.contains("/Dayrule.app/Contents/MacOS/Dayrule"),
+       !path.contains("/CoreSimulator/") {
+      return app
+    }
+  }
+  return nil
+}
+
+guard let app = macDayrule() else { fputs("Dayrule not running\n", stderr); exit(3) }
 _ = app.activate()
 usleep(80_000)
 let appEl = AXUIElementCreateApplication(app.processIdentifier)
@@ -319,9 +394,20 @@ func find(_ root: AXUIElement, depth: Int = 0) -> Bool {
   return children(root).contains { find($0, depth: depth + 1) }
 }
 
-guard let app = NSRunningApplication.runningApplications(
-  withBundleIdentifier: "uk.co.lessknown.dayrule"
-).first else {
+func macDayrule() -> NSRunningApplication? {
+  for app in NSRunningApplication.runningApplications(
+    withBundleIdentifier: "uk.co.lessknown.dayrule"
+  ) {
+    let path = app.executableURL?.path ?? ""
+    if path.contains("/Dayrule.app/Contents/MacOS/Dayrule"),
+       !path.contains("/CoreSimulator/") {
+      return app
+    }
+  }
+  return nil
+}
+
+guard let app = macDayrule() else {
   fputs("Dayrule not running\n", stderr); exit(3)
 }
 exit(find(AXUIElementCreateApplication(app.processIdentifier)) ? 0 : 4)
@@ -337,12 +423,237 @@ exit(find(AXUIElementCreateApplication(app.processIdentifier)) ? 0 : 4)
             "-framework",
             "ApplicationServices",
         )
+    axframe_src = Path("/tmp/dayrule-axidframe.swift")
+    src = axframe_src
+    src.write_text(
+        r"""
+import ApplicationServices
+import Cocoa
+import Foundation
+
+let args = CommandLine.arguments
+guard args.count >= 3 else {
+  fputs("usage: axidframe center|ids|value <value>\n", stderr); exit(1)
+}
+let mode = args[1]
+let want = args[2]
+let trust = AXIsProcessTrustedWithOptions(
+  [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+)
+guard trust else { fputs("accessibility not trusted\n", stderr); exit(2) }
+
+func children(_ el: AXUIElement) -> [AXUIElement] {
+  var raw: CFTypeRef?
+  guard AXUIElementCopyAttributeValue(el, kAXChildrenAttribute as CFString, &raw) == .success,
+        let arr = raw as? [AXUIElement] else { return [] }
+  return arr
+}
+
+func identifier(of el: AXUIElement) -> String? {
+  var raw: CFTypeRef?
+  guard AXUIElementCopyAttributeValue(el, "AXIdentifier" as CFString, &raw) == .success else {
+    return nil
+  }
+  return raw as? String
+}
+
+func find(_ root: AXUIElement, id: String, depth: Int = 0) -> AXUIElement? {
+  if depth > 60 { return nil }
+  AXUIElementSetMessagingTimeout(root, 0.6)
+  if identifier(of: root) == id { return root }
+  for c in children(root) {
+    if let hit = find(c, id: id, depth: depth + 1) { return hit }
+  }
+  return nil
+}
+
+func collect(_ root: AXUIElement, prefix: String, depth: Int, into ids: inout [String]) {
+  if depth > 60 { return }
+  if let ident = identifier(of: root), ident.hasPrefix(prefix) {
+    ids.append(ident)
+  }
+  for c in children(root) {
+    collect(c, prefix: prefix, depth: depth + 1, into: &ids)
+  }
+}
+
+func frame(of el: AXUIElement) -> (CGPoint, CGSize)? {
+  var raw: CFTypeRef?
+  var p = CGPoint.zero
+  var s = CGSize.zero
+  guard AXUIElementCopyAttributeValue(el, kAXPositionAttribute as CFString, &raw) == .success,
+        let pv = raw else { return nil }
+  AXValueGetValue(pv as! AXValue, .cgPoint, &p)
+  raw = nil
+  guard AXUIElementCopyAttributeValue(el, kAXSizeAttribute as CFString, &raw) == .success,
+        let sv = raw else { return nil }
+  AXValueGetValue(sv as! AXValue, .cgSize, &s)
+  return (p, s)
+}
+
+func macDayrule() -> NSRunningApplication? {
+  for app in NSRunningApplication.runningApplications(
+    withBundleIdentifier: "uk.co.lessknown.dayrule"
+  ) {
+    let path = app.executableURL?.path ?? ""
+    if path.contains("/Dayrule.app/Contents/MacOS/Dayrule"),
+       !path.contains("/CoreSimulator/") {
+      return app
+    }
+  }
+  return nil
+}
+
+guard let app = macDayrule() else {
+  fputs("Dayrule not running\n", stderr); exit(3)
+}
+let root = AXUIElementCreateApplication(app.processIdentifier)
+
+if mode == "center" {
+  guard let el = find(root, id: want), let (p, s) = frame(of: el) else {
+    fputs("missing \(want)\n", stderr); exit(4)
+  }
+  print("\(Int(p.x + s.width / 2)),\(Int(p.y + s.height / 2))")
+  exit(0)
+}
+if mode == "ids" {
+  var ids: [String] = []
+  collect(root, prefix: want, depth: 0, into: &ids)
+  for id in ids { print(id) }
+  exit(0)
+}
+if mode == "value" {
+  guard let el = find(root, id: want) else {
+    fputs("missing \(want)\n", stderr); exit(4)
+  }
+  func axString(_ attr: CFString) -> String? {
+    var raw: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(el, attr, &raw) == .success else { return nil }
+    if let s = raw as? String, !s.isEmpty { return s }
+    if let n = raw as? NSNumber { return n.stringValue }
+    return nil
+  }
+  if let s = axString(kAXValueAttribute as CFString)
+      ?? axString("AXValueDescription" as CFString)
+      ?? axString(kAXTitleAttribute as CFString)
+      ?? axString(kAXDescriptionAttribute as CFString) {
+    print(s)
+    exit(0)
+  }
+  print("")
+  exit(0)
+}
+fputs("unknown mode \(mode)\n", stderr)
+exit(1)
+"""
+    )
+    sh(
+        "swiftc",
+        str(src),
+        "-o",
+        str(AXFRAME),
+        "-framework",
+        "Cocoa",
+        "-framework",
+        "ApplicationServices",
+    )
+    titles_src = Path("/tmp/dayrule-axtitles.swift")
+    titles_src.write_text(
+        r"""
+import ApplicationServices
+import Cocoa
+import Foundation
+
+func macDayrule() -> NSRunningApplication? {
+  for app in NSRunningApplication.runningApplications(withBundleIdentifier: "uk.co.lessknown.dayrule") {
+    let path = app.executableURL?.path ?? ""
+    if path.contains("/Dayrule.app/Contents/MacOS/Dayrule"), !path.contains("/CoreSimulator/") {
+      return app
+    }
+  }
+  return nil
+}
+func children(_ el: AXUIElement) -> [AXUIElement] {
+  var raw: CFTypeRef?
+  guard AXUIElementCopyAttributeValue(el, kAXChildrenAttribute as CFString, &raw) == .success,
+        let arr = raw as? [AXUIElement] else { return [] }
+  return arr
+}
+func str(_ el: AXUIElement, _ attr: String) -> String? {
+  var raw: CFTypeRef?
+  guard AXUIElementCopyAttributeValue(el, attr as CFString, &raw) == .success else { return nil }
+  return raw as? String
+}
+func windows(_ app: AXUIElement) -> [AXUIElement] {
+  var raw: CFTypeRef?
+  guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &raw) == .success,
+        let arr = raw as? [AXUIElement] else { return [] }
+  return arr
+}
+func findOutline(_ root: AXUIElement, depth: Int) -> AXUIElement? {
+  if depth > 16 { return nil }
+  AXUIElementSetMessagingTimeout(root, 2.0)
+  if str(root, kAXRoleAttribute as String) == "AXOutline" {
+    let desc = str(root, kAXDescriptionAttribute as String) ?? ""
+    if desc != "Sidebar" { return root }
+  }
+  for c in children(root) {
+    if let hit = findOutline(c, depth: depth + 1) { return hit }
+  }
+  return nil
+}
+func bareTitle(_ desc: String) -> String {
+  if let r = desc.range(of: ", ") { return String(desc[..<r.lowerBound]) }
+  return desc
+}
+func todoTitle(_ row: AXUIElement) -> String? {
+  AXUIElementSetMessagingTimeout(row, 2.0)
+  for c in children(row) {
+    AXUIElementSetMessagingTimeout(c, 2.0)
+    let id = str(c, "AXIdentifier") ?? ""
+    if id.hasPrefix("list.todo.") || id.hasPrefix("project.todo.") || id.hasPrefix("area.todo.") {
+      let desc = str(c, kAXDescriptionAttribute as String) ?? str(c, kAXTitleAttribute as String) ?? ""
+      return bareTitle(desc)
+    }
+    for g in children(c) {
+      let id = str(g, "AXIdentifier") ?? ""
+      if id.hasPrefix("list.todo.") || id.hasPrefix("project.todo.") || id.hasPrefix("area.todo.") {
+        let desc = str(g, kAXDescriptionAttribute as String) ?? str(g, kAXTitleAttribute as String) ?? ""
+        return bareTitle(desc)
+      }
+    }
+  }
+  return nil
+}
+guard let app = macDayrule() else { exit(3) }
+_ = app.activate()
+let appEl = AXUIElementCreateApplication(app.processIdentifier)
+AXUIElementSetMessagingTimeout(appEl, 2.0)
+guard let win = windows(appEl).first, let outline = findOutline(win, depth: 0) else {
+  fputs("no list outline\n", stderr)
+  exit(4)
+}
+for row in children(outline) {
+  if let title = todoTitle(row), !title.isEmpty { print(title) }
+}
+"""
+    )
+    sh(
+        "swiftc",
+        str(titles_src),
+        "-o",
+        str(AXTITLES),
+        "-framework",
+        "Cocoa",
+        "-framework",
+        "ApplicationServices",
+    )
 
 
 def ax_press_title(title: str, timeout: float = 4.0) -> bool:
     """AXPress a todo row whose description/title starts with `title`."""
     ensure_helpers()
-    run_as('tell application "Dayrule" to activate\ndelay 0.05')
+    run_as('tell application "System Events" to set frontmost of process "Dayrule" to true\ndelay 0.05')
     try:
         r = subprocess.run(
             [str(AXPRESS), title],
@@ -362,13 +673,13 @@ def ax_press_title(title: str, timeout: float = 4.0) -> bool:
 
 
 def hid_click(x: float, y: float, settle: float = 0.35) -> None:
-    run_as('tell application "Dayrule" to activate\ndelay 0.08')
+    run_as('tell application "System Events" to set frontmost of process "Dayrule" to true\ndelay 0.08')
     sh(str(CLICK), str(int(x)), str(int(y)))
     time.sleep(settle)
 
 
 def hid_right_click(x: float, y: float, settle: float = 0.35) -> None:
-    run_as('tell application "Dayrule" to activate\ndelay 0.08')
+    run_as('tell application "System Events" to set frontmost of process "Dayrule" to true\ndelay 0.08')
     sh(str(RCLICK), str(int(x)), str(int(y)))
     time.sleep(settle)
 
@@ -386,9 +697,18 @@ tell application "System Events"
   tell process "Dayrule"
     set wc to count of windows
     if wc < 1 then return "0|none|0"
-    set nm to name of window 1 as string
+    set mainWin to window 1
+    repeat with w in windows
+      try
+        if (subrole of w as string) is "AXStandardWindow" then
+          set mainWin to contents of w
+          exit repeat
+        end if
+      end try
+    end repeat
+    set nm to name of mainWin as string
     set n to 0
-    set ui to entire contents of window 1
+    set ui to entire contents of mainWin
     repeat with e in ui
       try
         set cls to class of e as string
@@ -408,7 +728,16 @@ tell application "System Events"
   tell process "Dayrule"
     set wc to count of windows
     if wc < 1 then return "0|none|0"
-    set nm to name of window 1 as string
+    set mainWin to window 1
+    repeat with w in windows
+      try
+        if (subrole of w as string) is "AXStandardWindow" then
+          set mainWin to contents of w
+          exit repeat
+        end if
+      end try
+    end repeat
+    set nm to name of mainWin as string
     return (wc as string) & "|" & nm & "|0"
   end tell
 end tell
@@ -440,7 +769,7 @@ def dismiss_overlays() -> None:
     try:
         run_as(
             """
-tell application "Dayrule" to activate
+tell application "System Events" to set frontmost of process "Dayrule" to true
 delay 0.15
 tell application "System Events"
   tell process "Dayrule"
@@ -520,7 +849,16 @@ def set_field(index: int, value: str) -> None:
 tell application "System Events"
   tell process "Dayrule"
     set frontmost to true
-    set ui to entire contents of window 1
+    set mainWin to window 1
+    repeat with w in windows
+      try
+        if (subrole of w as string) is "AXStandardWindow" then
+          set mainWin to contents of w
+          exit repeat
+        end if
+      end try
+    end repeat
+    set ui to entire contents of mainWin
     set fields to {{}}
     repeat with e in ui
       try
@@ -533,6 +871,50 @@ tell application "System Events"
     set focused of f to true
     delay 0.1
     set value of f to {lit}
+    delay 0.15
+    -- Email Auto-Complete becomes window 1 and hides the gate fields.
+    key code 53
+    delay 0.15
+  end tell
+end tell
+"""
+    )
+
+
+def set_gate_field(identifier: str, value: str) -> None:
+    """Fill a Gate field by accessibility identifier, then dismiss Auto-Complete."""
+    lit = json.dumps(value)
+    ident = json.dumps(identifier)
+    run_as(
+        f"""
+tell application "System Events"
+  tell process "Dayrule"
+    set frontmost to true
+    set mainWin to window 1
+    repeat with w in windows
+      try
+        if (subrole of w as string) is "AXStandardWindow" then
+          set mainWin to contents of w
+          exit repeat
+        end if
+      end try
+    end repeat
+    set ui to entire contents of mainWin
+    set target to missing value
+    repeat with e in ui
+      try
+        if (value of attribute "AXIdentifier" of e as string) is {ident} then
+          set target to e
+          exit repeat
+        end if
+      end try
+    end repeat
+    if target is missing value then error "missing " & {ident}
+    set focused of target to true
+    delay 0.1
+    set value of target to {lit}
+    delay 0.15
+    key code 53
     delay 0.15
   end tell
 end tell
@@ -562,25 +944,7 @@ end tell
         )
     except RuntimeError:
         # Nested SwiftUI labels sometimes aren't direct static texts of the window.
-        out = run_as(
-            f"""
-tell application "System Events"
-  tell process "Dayrule"
-    set ui to entire contents of window 1
-    repeat with e in ui
-      try
-        if ((class of e as string) is "static text") and (name of e is {lit}) then
-          set p to position of e
-          set s to size of e
-          return ((item 1 of p) + (item 1 of s) / 2 as integer as text) & "," & ((item 2 of p) + (item 2 of s) / 2 as integer as text)
-        end if
-      end try
-    end repeat
-    error "missing " & {lit}
-  end tell
-end tell
-"""
-        )
+        raise RuntimeError(f"missing {label}")
     x, y = out.split(",", 1)
     return int(x), int(y)
 
@@ -590,6 +954,94 @@ def click_static(label: str, *, icon_column: bool = True) -> None:
     content rows (todos) should hit the label center so the checkbox is spared."""
     x, y = static_center(label)
     hid_click(x - 40 if icon_column else x, y)
+
+
+SIDEBAR_LIST_IDS = {
+    "Inbox": "list.sidebar.inbox",
+    "Today": "list.sidebar.today",
+    "Scheduled": "list.sidebar.scheduled",
+    "Backlog": "list.sidebar.backlog",
+    "Done": "list.sidebar.done",
+    "Trash": "list.sidebar.trash",
+}
+
+
+def ax_center(identifier: str) -> tuple[int, int]:
+    """Screen centre of the first control with this accessibility identifier."""
+    ensure_helpers()
+    try:
+        r = subprocess.run(
+            [str(AXFRAME), "center", identifier],
+            capture_output=True,
+            text=True,
+            timeout=8,
+        )
+    except subprocess.TimeoutExpired as e:
+        raise RuntimeError(f"missing {identifier}") from e
+    if r.returncode != 0:
+        raise RuntimeError((r.stderr or r.stdout or f"missing {identifier}").strip())
+    out = r.stdout.strip()
+    x, y = out.split(",", 1)
+    return int(x), int(y)
+
+
+def click_ax_id(identifier: str) -> None:
+    x, y = ax_center(identifier)
+    hid_click(x, y)
+
+
+def ax_has(identifier: str) -> bool:
+    """True when a control with this accessibility identifier is in the tree."""
+    ensure_helpers()
+    try:
+        r = subprocess.run(
+            [str(AXHAS), identifier],
+            capture_output=True,
+            text=True,
+            timeout=3,
+        )
+    except (subprocess.TimeoutExpired, OSError):
+        return False
+    return r.returncode == 0
+
+
+def ax_value(identifier: str) -> str | None:
+    """AX value/title for a control. Never use this for secrets."""
+    ensure_helpers()
+    try:
+        r = subprocess.run(
+            [str(AXFRAME), "value", identifier],
+            capture_output=True,
+            text=True,
+            timeout=8,
+        )
+    except subprocess.TimeoutExpired:
+        return None
+    if r.returncode != 0:
+        return None
+    value = r.stdout.strip()
+    return value or None
+
+
+def emails_match(left: str, right: str) -> bool:
+    return left.strip().casefold() == right.strip().casefold()
+
+
+def sidebar_ids(prefix: str) -> list[str]:
+    """Accessibility identifiers under `prefix`, in tree order. Never logged."""
+    ensure_helpers()
+    try:
+        r = subprocess.run(
+            [str(AXFRAME), "ids", prefix],
+            capture_output=True,
+            text=True,
+            timeout=8,
+        )
+    except subprocess.TimeoutExpired:
+        return []
+    if r.returncode != 0:
+        return []
+    return [ln for ln in r.stdout.splitlines() if ln]
 
 
 def ax_todo_frame(title: str) -> tuple[int, int, int, int] | None:
@@ -622,9 +1074,17 @@ func find(_ el: AXUIElement, depth: Int = 0) -> AXUIElement? {
   for c in kids(el) { if let h = find(c, depth: depth + 1) { return h } }
   return nil
 }
-guard let app = NSRunningApplication.runningApplications(
-  withBundleIdentifier: "uk.co.lessknown.dayrule"
-).first else { exit(3) }
+func macDayrule() -> NSRunningApplication? {
+  for app in NSRunningApplication.runningApplications(
+    withBundleIdentifier: "uk.co.lessknown.dayrule"
+  ) {
+    let path = app.executableURL?.path ?? ""
+    if path.contains("/Dayrule.app/Contents/MacOS/Dayrule"),
+       !path.contains("/CoreSimulator/") { return app }
+  }
+  return nil
+}
+guard let app = macDayrule() else { exit(3) }
 guard let el = find(AXUIElementCreateApplication(app.processIdentifier)) else { exit(4) }
 var raw: CFTypeRef?; var p = CGPoint.zero; var s = CGSize.zero
 if AXUIElementCopyAttributeValue(el, kAXPositionAttribute as CFString, &raw) == .success,
@@ -665,7 +1125,7 @@ def ensure_paint_open_on_kitchen() -> None:
         return
     print("  Paint missing on Kitchen — checking Done…", flush=True)
     try:
-        click_static("Done")
+        click_ax_id("list.sidebar.done")
     except RuntimeError as e:
         raise SystemExit(f"cannot open Done to reopen {title}: {e}") from e
     time.sleep(0.6)
@@ -754,47 +1214,43 @@ end tell
 
 
 def click_signin() -> None:
-    """Click Stay unlocked (if needed) then the wide Sign in button."""
+    """Click Stay unlocked (if needed) then Sign in.
+
+    Fill from Passwords is also a full-width button and sits above Sign in,
+    so a width heuristic opens the Passwords sheet and asks for Touch ID.
+    """
     run_as(
         """
-tell application "Dayrule" to activate
+tell application "System Events" to set frontmost of process "Dayrule" to true
 delay 0.2
 tell application "System Events"
   tell process "Dayrule"
     set frontmost to true
-    set ui to entire contents of window 1
+    set mainWin to window 1
+    repeat with w in windows
+      try
+        if (subrole of w as string) is "AXStandardWindow" then
+          set mainWin to contents of w
+          exit repeat
+        end if
+      end try
+    end repeat
+    set ui to entire contents of mainWin
     repeat with e in ui
       try
-        if (class of e as string) is "checkbox" then
-          if (value of e as integer) is 0 then
-            set p to position of e
-            set s to size of e
-            click at {(item 1 of p) + (item 1 of s) / 2, (item 2 of p) + (item 2 of s) / 2}
-          end if
+        if (value of attribute "AXIdentifier" of e as string) is "gate.stayUnlocked" then
+          if (value of e as integer) is 0 then click e
           exit repeat
         end if
       end try
     end repeat
     delay 0.3
-    set ui to entire contents of window 1
+    set ui to entire contents of mainWin
     repeat with e in ui
       try
-        if (class of e as string) is "button" then
-          set desc to ""
-          try
-            set desc to description of e as string
-          end try
-          if desc is "close button" or desc is "minimize button" or desc is "full screen button" then
-            -- skip chrome
-          else
-            set s to size of e
-            set w to (item 1 of s) as integer
-            if w > 300 then
-              set p to position of e
-              click at {(item 1 of p) + w / 2, (item 2 of p) + ((item 2 of s) as integer) / 2}
-              return
-            end if
-          end if
+        if (value of attribute "AXIdentifier" of e as string) is "gate.signIn" then
+          click e
+          return
         end if
       end try
     end repeat
@@ -830,7 +1286,7 @@ def keystroke(text: str, **mods: bool) -> None:
     lit = json.dumps(text)
     run_as(
         f"""
-tell application "Dayrule" to activate
+tell application "System Events" to set frontmost of process "Dayrule" to true
 delay 0.1
 tell application "System Events" to keystroke {lit}{using}
 """
@@ -861,7 +1317,7 @@ def key_code(code: int, **mods: bool) -> None:
     using = f" using {{{', '.join(parts)}}}" if parts else ""
     run_as(
         f"""
-tell application "Dayrule" to activate
+tell application "System Events" to set frontmost of process "Dayrule" to true
 delay 0.05
 tell application "System Events" to key code {code}{using}
 """
@@ -872,7 +1328,7 @@ tell application "System Events" to key code {code}{using}
 def focus_ax(identifier: str, timeout: float = 3.0) -> bool:
     """Focus a control by accessibilityIdentifier (compiled AX helper)."""
     ensure_helpers()
-    run_as('tell application "Dayrule" to activate\ndelay 0.05')
+    run_as('tell application "System Events" to set frontmost of process "Dayrule" to true\ndelay 0.05')
     try:
         r = subprocess.run(
             [str(AXFOCUS), identifier],
@@ -923,9 +1379,21 @@ def click_add_field() -> None:
     hid_click(ax, ay, settle=0.25)
 
 
+def outline_titles() -> set[str]:
+    """Titles currently in the detail list outline, including off-screen rows."""
+    ensure_helpers()
+    try:
+        out = subprocess.check_output([str(AXTITLES)], text=True, timeout=20)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError):
+        return set()
+    return {ln.strip() for ln in out.splitlines() if ln.strip()}
+
+
 def add_todo(title: str) -> None:
     """Focus Add, paste title, Return — uses the on-screen list's placement."""
-    # Skip when the title is already on screen (re-seeds used to stack dupes).
+    # Skip when the title is already in this list (visible-only checks re-seeded dupes).
+    if title in outline_titles():
+        return
     try:
         static_center(title)
         return
@@ -991,7 +1459,7 @@ def rename_front(name: str) -> None:
 def sidebar_project_spots() -> list[tuple[int, int]]:
     """Sidebar slots under Trash (projects/areas sit there on Mac)."""
     try:
-        tx, ty = static_center("Trash")
+        tx, ty = ax_center("list.sidebar.trash")
         # More slots than before — short lists missed Garden/Holidays and the
         # seeder created duplicates.
         return [
@@ -1004,22 +1472,38 @@ def sidebar_project_spots() -> list[tuple[int, int]]:
 
 
 def open_project(name: str) -> bool:
-    """Open a sidebar project/area by name (AX label first, then slot scan)."""
-    # Prefer AX — coordinate scans miss rows and re-seeds then duplicate names.
-    try:
-        click_static(name)
-        time.sleep(0.25)
-        if window_probe()[1] == name:
-            return True
-    except RuntimeError:
-        pass
-    for sx, sy in sidebar_project_spots():
-        hid_click(sx, sy, settle=0.2)
+    """Open a sidebar project/area by name.
+
+    Project rows expose `list.sidebar.project.*` identifiers. Click those
+    first, then fall back to slots under Trash.
+    """
+    def landed() -> bool:
+        for _ in range(8):
+            try:
+                if window_probe()[1] == name:
+                    return True
+            except RuntimeError:
+                pass
+            time.sleep(0.15)
+        return False
+
+    idents = sidebar_ids("list.sidebar.project.") + sidebar_ids("list.sidebar.area.")
+    if not idents:
+        time.sleep(0.4)
+        idents = sidebar_ids("list.sidebar.project.") + sidebar_ids(
+            "list.sidebar.area."
+        )
+    for ident in idents:
         try:
-            if window_probe()[1] == name:
+            click_ax_id(ident)
+            if landed():
                 return True
         except RuntimeError:
             pass
+    for sx, sy in sidebar_project_spots():
+        hid_click(sx, sy, settle=0.2)
+        if landed():
+            return True
     return False
 
 
@@ -1324,14 +1808,14 @@ def main() -> None:
     def want(stem: str) -> bool:
         return only_shots is None or stem in only_shots
 
-    subprocess.run(["killall", "Dayrule"], check=False, capture_output=True)
-    time.sleep(1)
     app = find_app()
-    sh("open", str(app))
+    prepare_mac_dayrule(app)
+    # DEBUG ItemEditorSheet skips title autofocus when this is set.
+    sh("open", "--env", "DAYRULE_ASC_CAPTURE=1", str(app))
 
     print("waiting for window…")
-    for i in range(40):
-        time.sleep(1)
+    for i in range(50):
+        time.sleep(0.3)
         try:
             wc, name, _ = window_probe()
         except RuntimeError:
@@ -1356,66 +1840,140 @@ def main() -> None:
             "if System Events never sees windows)"
         )
 
-    run_as(
-        """
-tell application "Dayrule" to activate
-delay 0.5
-tell application "System Events"
-  tell process "Dayrule"
-    set frontmost to true
-    key code 53
-    delay 0.2
-    keystroke "l" using {command down, shift down}
-  end tell
-end tell
-"""
-    )
-
-    print("waiting for gate…")
-    for i in range(40):
-        time.sleep(1)
-        dismiss_overlays()
+    def vault_open() -> bool:
         try:
-            _, name, fields = window_probe(count_fields=True)
+            _, name, _ = window_probe()
         except RuntimeError:
-            continue
-        gate_label = has_static("Sign in to open your lists.")
-        print(f"  gate t={i+1} win={name!r} fields={fields} label={gate_label}")
-        # Collapsed Advanced: email + password (2). Expanded: + API (3).
-        if fields >= 2 and (gate_label or name in ("Dayrule", "")):
-            break
-        if (i + 1) % 5 == 0:
-            try:
-                run_as(
-                    'tell application "System Events" to tell process "Dayrule" to keystroke "l" using {command down, shift down}'
-                )
-            except RuntimeError:
-                pass
-    else:
-        raise SystemExit("sign-in gate never appeared")
+            return False
+        if name in (
+            "Today",
+            "Inbox",
+            "Scheduled",
+            "Backlog",
+            "Done",
+            "Trash",
+            "Kitchen",
+            "Garden",
+            "Holidays",
+            "House",
+        ):
+            return True
+        try:
+            ax_center("list.sidebar.inbox")
+            return True
+        except RuntimeError:
+            return False
 
-    print("filling gate…")
-    dismiss_overlays()
-    expand_advanced()
-    time.sleep(0.5)
-    _, _, fields = window_probe(count_fields=True)
-    # Field order with Advanced open: API, Email, Password.
-    # With Advanced closed: Email, Password (production API is already default).
-    if fields >= 3:
-        set_field(1, API)
-        set_field(2, email)
-        set_field(3, password)
-        email_idx, pass_idx = 2, 3
+    def settings_open() -> bool:
+        return ax_has("settings.syncNow") or ax_has("settings.appearance")
+
+    def close_settings() -> None:
+        if not settings_open():
+            return
+        key_code(53)
+        time.sleep(0.3)
+
+    def open_settings() -> None:
+        if settings_open():
+            return
+        keystroke(",", command=True)
+        for _ in range(12):
+            time.sleep(0.2)
+            if settings_open():
+                return
+        raise SystemExit("Settings never opened — refusing to capture or seed")
+
+    def read_account_email() -> str | None:
+        """Open Settings and read the signed-in address. Kitchen is not identity."""
+        open_settings()
+        # Account sits below the fold; focus the sheet so page-down scrolls it.
+        if not focus_ax("settings.appearance"):
+            focus_ax("settings.syncNow")
+        for _ in range(16):
+            email_v = ax_value("settings.accountEmail")
+            if email_v and "@" in email_v:
+                return email_v
+            key_code(121)  # page down toward Account
+            time.sleep(0.2)
+        email_v = ax_value("settings.accountEmail")
+        if email_v and "@" in email_v:
+            return email_v
+        return None
+
+    def require_agent_account(expected: str) -> None:
+        found = read_account_email()
+        close_settings()
+        if not found:
+            raise SystemExit(
+                "could not read the signed-in account from Settings — "
+                "refusing to capture or seed"
+            )
+        if not emails_match(found, expected):
+            raise SystemExit(
+                "restored session is not the agent account — "
+                "sign out or quit that Dayrule, then re-run capture"
+            )
+        print("agent account verified", flush=True)
+
+    already_open = False
+    for _ in range(20):
+        if vault_open():
+            already_open = True
+            break
+        time.sleep(0.25)
+
+    if already_open:
+        print("stay-unlocked session — verifying agent account", flush=True)
+        require_agent_account(email)
     else:
-        set_field(1, email)
-        set_field(2, password)
-        email_idx, pass_idx = 1, 2
-    # verify without printing password
-    verify = run_as(
-        f"""
+        print("waiting for gate…")
+        for i in range(40):
+            time.sleep(0.4)
+            dismiss_overlays()
+            if vault_open():
+                already_open = True
+                print("vault opened during restore — verifying agent account", flush=True)
+                require_agent_account(email)
+                break
+            try:
+                _, name, fields = window_probe(count_fields=True)
+            except RuntimeError:
+                continue
+            gate_label = has_static("Sign in to open your lists.")
+            print(f"  gate t={i+1} win={name!r} fields={fields} label={gate_label}")
+            if fields >= 2 and (gate_label or name in ("Dayrule", "")):
+                break
+        else:
+            if not already_open:
+                raise SystemExit("sign-in gate never appeared")
+
+        if not already_open:
+            print("filling gate…")
+            dismiss_overlays()
+            expand_advanced()
+            time.sleep(0.2)
+            _, _, fields = window_probe(count_fields=True)
+            if fields >= 3:
+                set_field(1, API)
+            set_gate_field("gate.email", email)
+            dismiss_overlays()
+            set_gate_field("gate.password", password)
+            email_idx, pass_idx = (2, 3) if fields >= 3 else (1, 2)
+            dismiss_overlays()
+            verify = run_as(
+                f"""
 tell application "System Events"
   tell process "Dayrule"
-    set ui to entire contents of window 1
+    set mainWin to window 1
+    repeat with w in windows
+      try
+        if (subrole of w as string) is "AXStandardWindow" then
+          set mainWin to contents of w
+          exit repeat
+        end if
+      end try
+    end repeat
+    set ui to entire contents of mainWin
     set fields to {{}}
     repeat with e in ui
       try
@@ -1429,13 +1987,13 @@ tell application "System Events"
   end tell
 end tell
 """
-    )
-    email_v, pass_len = verify.split("|", 1)
-    if email_v != email or int(pass_len) < 12:
-        raise SystemExit(f"gate fill failed: email={email_v!r} pass_len={pass_len}")
-    print(f"gate ok email={email_v} pass_len={pass_len} fields={fields}")
+            )
+            email_v, pass_len = verify.split("|", 1)
+            if email_v != email or int(pass_len) < 12:
+                raise SystemExit(f"gate fill failed: email={email_v!r} pass_len={pass_len}")
+            print(f"gate ok email={email_v} pass_len={pass_len} fields={fields}")
+            click_signin()
 
-    click_signin()
     print("waiting for lists + Kitchen (AX omits project labels)…")
     list_titles = {
         "Today",
@@ -1451,7 +2009,7 @@ end tell
     }
     kitchen_ok = False
     for i in range(90):
-        time.sleep(1.2)
+        time.sleep(0.4)
         try:
             _, name, _ = window_probe()
         except RuntimeError:
@@ -1464,25 +2022,30 @@ end tell
         unlocked = name in list_titles
         if not unlocked:
             # Fallback: sidebar Trash label (may be nested — try once every few loops).
-            if i % 3 == 0 and has_static("Trash"):
+            if i % 3 == 0:
+                try:
+                    ax_center("list.sidebar.trash")
+                    unlocked = True
+                except RuntimeError:
+                    pass
+            if unlocked:
                 unlocked = True
         if unlocked:
-            # Confirm Kitchen exists (agent vault gate). Project rows omit AX labels.
+            # Kitchen is sample-data, not identity. Identity was checked in Settings.
             if name == "Kitchen" or open_project("Kitchen"):
-                print("agent vault visible (Kitchen)")
+                print("agent sample lists visible (Kitchen)")
                 kitchen_ok = True
                 break
-            # Already on a smart list with Trash in the tree — agent vault is open.
             if name in list_titles and name != "Dayrule":
-                print(f"agent vault visible ({name})")
-                kitchen_ok = True
-                break
+                print(f"lists visible ({name}); still waiting for Kitchen")
+                continue
         if (i + 1) % 5 == 0:
             print(f"  …{i+1} win={name!r}")
     if not kitchen_ok:
         raise SystemExit(
             "Kitchen never appeared — seed the agent account before capturing"
         )
+    require_agent_account(email)
     def go(list_name: str) -> None:
         """Sidebar select. After a project row, Today sometimes misses once — retry
         via Inbox, then icon + label centers."""
@@ -1495,31 +2058,53 @@ end tell
             if attempt == 4 and list_name != "Inbox":
                 # Project rows can leave the next Today click dead; bounce via Inbox.
                 try:
-                    click_static("Inbox")
+                    click_ax_id("list.sidebar.inbox")
                     time.sleep(0.4)
                 except RuntimeError:
                     pass
+            ident = SIDEBAR_LIST_IDS.get(list_name)
             try:
-                x, y = static_center(list_name)
+                if ident:
+                    x, y = ax_center(ident)
+                else:
+                    x, y = static_center(list_name)
             except RuntimeError:
                 time.sleep(0.3)
                 continue
-            hid_click(x - 40, y)
-            time.sleep(0.35)
-            try:
-                if window_probe()[1] == list_name:
-                    return
-            except RuntimeError:
-                pass
             hid_click(x, y)
             time.sleep(0.35)
         raise SystemExit(f"never reached list {list_name!r}")
 
-    skip_seed = os.environ.get("SKIP_SEED", "").strip().lower() in (
+    force_seed = os.environ.get("SEED", "").strip().lower() in ("1", "true", "yes")
+    skip_seed_env = os.environ.get("SKIP_SEED", "").strip().lower() in (
         "1",
         "true",
         "yes",
     )
+    if skip_seed_env:
+        # Explicit skip wins over SEED and over the sparse-vault probe.
+        skip_seed = True
+        print("SKIP_SEED — leaving seed skipped", flush=True)
+    elif force_seed:
+        skip_seed = False
+    else:
+        skip_seed = True
+        try:
+            go("Today")
+            titles = outline_titles()
+            if not titles:
+                print("could not read Today titles — leaving seed skipped", flush=True)
+            elif not any(
+                t == "Walk for twenty minutes"
+                or t.startswith("Walk for twenty minutes")
+                or t == "Order paint samples"
+                or t.startswith("Order paint samples")
+                for t in titles
+            ):
+                print("vault looks sparse — seeding", flush=True)
+                skip_seed = False
+        except (SystemExit, RuntimeError):
+            skip_seed = False
     need_lists = any(
         want(s)
         for s in (
@@ -1534,7 +2119,7 @@ end tell
     if need_lists or not skip_seed:
         go("Inbox")
     if skip_seed:
-        print("SKIP_SEED set — skipping dense seed/dedupe", flush=True)
+        print("skipping dense seed (set SEED=1 to refill a sparse vault)", flush=True)
     else:
         seed_dense(go)
 
@@ -1559,11 +2144,6 @@ end tell
             pass
         if not on_kitchen:
             go("Inbox")
-            try:
-                click_static("Trash")
-                time.sleep(0.35)
-            except RuntimeError:
-                pass
             if not open_project("Kitchen"):
                 raise SystemExit("never reached Kitchen for project shot")
         if want("05-project-kitchen"):
@@ -1578,7 +2158,8 @@ end tell
                 raise SystemExit(
                     "todo editor sheet did not open for 06-editor-checklist"
                 )
-            time.sleep(0.35)
+            # DEBUG ASC capture clears Mac title select-all after the sheet keys.
+            time.sleep(0.7)
             shot("06-editor-checklist")
 
     try:

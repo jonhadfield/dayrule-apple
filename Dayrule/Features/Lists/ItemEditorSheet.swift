@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 /// Title/notes editor for a to-do or project (M5). Paper card with a terracotta
 /// leading rule, matching web `TodoEditor` (PLAN §6.3). To-dos also edit checklist
@@ -41,7 +44,21 @@ struct ItemEditorSheet: View {
             .scrollDismissesKeyboard(.interactively)
             .task {
                 load()
+                #if DEBUG
+                // Store-shot capture needs the editor without a focused title
+                // field or software keyboard covering the checklist.
+                if ProcessInfo.processInfo.environment["DAYRULE_ASC_CAPTURE"] == "1" {
+                    focus = nil
+                    #if os(macOS)
+                    // AppKit still selects the first field when the sheet keys.
+                    await clearMacCaptureTitleSelection()
+                    #endif
+                } else {
+                    focus = .title
+                }
+                #else
                 focus = .title
+                #endif
             }
         }
     }
@@ -259,4 +276,23 @@ struct ItemEditorSheet: View {
         }
         model.noteEntitiesChanged()
     }
+
+    #if DEBUG && os(macOS)
+    /// Drop AppKit's select-all on the title field so store shots show the
+    /// heading as plain text, matching the iPhone and iPad editor captures.
+    private func clearMacCaptureTitleSelection() async {
+        for _ in 0..<5 {
+            await Task.yield()
+            if let window = NSApp.keyWindow ?? NSApp.mainWindow {
+                if let editor = window.firstResponder as? NSTextView, editor.isFieldEditor {
+                    let end = (editor.string as NSString).length
+                    editor.setSelectedRange(NSRange(location: end, length: 0))
+                }
+                window.makeFirstResponder(nil)
+            }
+            try? await Task.sleep(for: .milliseconds(40))
+        }
+        focus = nil
+    }
+    #endif
 }

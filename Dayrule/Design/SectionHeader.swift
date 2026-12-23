@@ -42,6 +42,9 @@ struct DayruleSectionHeader: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
 
     var body: some View {
         let colors = DayruleColors.resolve(colorScheme: colorScheme, contrast: colorSchemeContrast, reduceTransparency: reduceTransparency)
@@ -69,8 +72,18 @@ struct DayruleSectionHeader: View {
 
     private func pageChrome(_ row: some View, colors: DayruleColors) -> some View {
         // Mac lists stay unpadded; keep header rail at `rowInset` so it matches
-        // `RuledRow`.
-        chrome(row, colors: colors, inset: Tokens.rowInset)
+        // `RuledRow`. iOS 18 compact rows sit `iosCompactListSystemLeading`
+        // further in than zero-inset headers.
+        chrome(row, colors: colors, inset: pageHeaderInset)
+    }
+
+    private var pageHeaderInset: CGFloat {
+        #if os(iOS)
+        if horizontalSizeClass != .regular {
+            return Tokens.rowInset + Tokens.iosCompactListSystemLeading
+        }
+        #endif
+        return Tokens.rowInset
     }
 
     private func sheetChrome(_ row: some View, colors: DayruleColors) -> some View {

@@ -27,6 +27,11 @@ final class AppModel {
     private(set) var gateBusy = false
     /// True until the launch-time device / biometric unlock attempt has finished.
     private(set) var isRestoringSession = true
+
+    /// Drop the launch cover so Lock / a failed restore can show the password gate.
+    func finishRestoringSession() {
+        isRestoringSession = false
+    }
     /// Set after the first successful sync since unlock (empty lists stop saying "Syncing…").
     private(set) var hasCompletedInitialSync = false
     var stayUnlocked = DeviceUnlockPrefs.stayUnlocked
@@ -1330,6 +1335,8 @@ final class AppModel {
 
     /// Clear unlocked UI synchronously (phase, store, sync). Does not wipe the AK.
     private func applyLockedUI() {
+        // Restore is a cold-launch concern. After Lock the gate must appear.
+        isRestoringSession = false
         showFind = false
         showHelp = false
         showSettings = false
@@ -1448,6 +1455,7 @@ final class AppModel {
 
     /// Empty unlocked vault for UI accessibility audits (`DAYRULE_UI_TEST_UNLOCKED=1`).
     func testingOpenEmptyUnlockedVault() async {
+        defer { finishRestoringSession() }
         Primitives.ready()
         let userId = "ui-test-unlocked"
         let salt = Primitives.randomBytes(CryptoConstants.saltBytes)

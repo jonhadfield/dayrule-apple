@@ -45,13 +45,16 @@ scripts, Mac UI driving, etc.) uses this one.
    CAPTURE=ipad   ./scripts/capture-app-store-screenshots.sh agent-creds.txt
    ```
 
-   **Mac:** `scripts/capture-mac-agent.py` signs in, waits until Kitchen is
-   visible (so a personal vault is never captured), seeds denser Today /
-   Scheduled / Backlog / projects via the list Add field, Sync now, then
-   writes PNGs:
+   **Mac:** `scripts/capture-mac-agent.py` restores a stay-unlocked session
+   when it can, then opens Settings and checks that the signed-in email
+   matches `agent-creds.txt`. A mismatch or a missing account email stops
+   capture and seed. Kitchen is only the sample-list wait after that.
+   Recapture skips seed when the vault is already populated. First seed, or
+   a sparse vault:
 
    ```bash
    python3 scripts/capture-mac-agent.py agent-creds.txt
+   SEED=1 python3 scripts/capture-mac-agent.py agent-creds.txt
    ```
 
    Resize Retina window captures before ASC upload (see `docs/mac-app-store.md`):
@@ -70,6 +73,7 @@ scripts, Mac UI driving, etc.) uses this one.
    python3 scripts/capture-mac-agent.py agent-creds.txt
    CAPTURE=iphone ./scripts/capture-app-store-screenshots.sh agent-creds.txt
    CAPTURE=ipad   ./scripts/capture-app-store-screenshots.sh agent-creds.txt
+   SEED=1 CAPTURE=iphone ./scripts/capture-app-store-screenshots.sh agent-creds.txt
    # fallbacks:
    CAPTURE=macos ./scripts/capture-app-store-screenshots.sh agent-creds.txt
    ./scripts/capture-mac-asc-applescript.sh agent-creds.txt
