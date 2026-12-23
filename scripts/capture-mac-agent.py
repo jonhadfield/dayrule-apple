@@ -141,8 +141,14 @@ def find_app() -> Path:
     return Path(max(matches, key=lambda m: Path(m).stat().st_mtime))
 
 
+_HELPERS_READY = False
+
+
 def ensure_helpers() -> None:
     """CGWindowID + HID click + AX focus-by-identifier."""
+    global _HELPERS_READY
+    if _HELPERS_READY:
+        return
     if not (WINID.exists() and WINID.stat().st_mode & 0o111):
         src = Path("/tmp/dayrule-winid.swift")
         src.write_text(
@@ -648,6 +654,7 @@ for row in children(outline) {
         "-framework",
         "ApplicationServices",
     )
+    _HELPERS_READY = True
 
 
 def ax_press_title(title: str, timeout: float = 4.0) -> bool:
