@@ -61,6 +61,17 @@ final class DayruleAppDelegate: NSObject, NSApplicationDelegate {
         true
     }
 
+    func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool {
+        true
+    }
+
+    func applicationShouldHandleReopen(
+        _ sender: NSApplication,
+        hasVisibleWindows flag: Bool
+    ) -> Bool {
+        true
+    }
+
     @objc private func keyWindowChanged(_ note: Notification) {
         guard let window = note.object as? NSWindow else { return }
         installCloseGate(on: window)

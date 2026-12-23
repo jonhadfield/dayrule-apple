@@ -169,18 +169,25 @@ struct DayruleEmptyState: View {
                     .foregroundStyle(
                         colors.textSecondary.opacity(colors.increasedContrast ? 0.28 : 0.15)
                     )
+                    .accessibilityHidden(true)
                 if let prompt {
                     Text(prompt)
                         .font(DayruleType.helper)
                         .foregroundStyle(colors.textSecondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, Tokens.Space.l)
+                        .accessibilityLabel(accessibilityLabel)
+                        .accessibilityAddTraits(.isStaticText)
+                } else {
+                    Color.clear
+                        .frame(width: 1, height: 1)
+                        .accessibilityElement()
+                        .accessibilityLabel(accessibilityLabel)
+                        .accessibilityAddTraits(.isStaticText)
                 }
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, Tokens.Space.xxl)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(accessibilityLabel)
         }
     }
 }

@@ -125,6 +125,8 @@ struct MacAutofillCredentialFields: NSViewRepresentable {
         passwordTF.stringValue = password
         emailTF.setAccessibilityIdentifier("gate.email")
         passwordTF.setAccessibilityIdentifier("gate.password")
+        emailTF.setAccessibilityLabel("Email")
+        passwordTF.setAccessibilityLabel("Password")
         applyEnabled(emailTF, passwordTF)
 
         context.coordinator.emailField = emailTF
@@ -163,6 +165,8 @@ struct MacAutofillCredentialFields: NSViewRepresentable {
         }
 
         applyEnabled(emailField, passwordField)
+        emailField.setAccessibilityLabel("Email")
+        passwordField.setAccessibilityLabel("Password")
         emailField.contentType = .username
         passwordField.contentType = .password
         restyleContainers(in: stack, colors: colors)

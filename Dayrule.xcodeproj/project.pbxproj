@@ -133,6 +133,7 @@
 		919A8CB7BA0D8ACD5660A90D /* DeviceAppearancePrefs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 510678DFA3FF537C8DEEF1B9 /* DeviceAppearancePrefs.swift */; };
 		92887476B885369E8844F3B3 /* feedback-add.caf in Resources */ = {isa = PBXBuildFile; fileRef = 54A88D01FDDF53B1D1DA308A /* feedback-add.caf */; };
 		92C1E6F585E476513C3404D0 /* RepeatSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 907B9E852AD5A3D3A0C2A467 /* RepeatSheetView.swift */; };
+		92CA5A0F789941FA907E8B00 /* BuildInfoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A643F9B9A6C7BB7A395031B /* BuildInfoTests.swift */; };
 		95BA9B8DE7DECD83E0D60575 /* AppModelLockTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E53DB8A42C5E24C14EEEC081 /* AppModelLockTests.swift */; };
 		9630E39A9B748604114CECCB /* DuoUnlockedChromeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF3CBA3B43D3A030CD264323 /* DuoUnlockedChromeTests.swift */; };
 		96405F6F8F5444DEED7306FA /* AppDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08878191201EF746BA57A180 /* AppDatabase.swift */; };
@@ -327,6 +328,7 @@
 		398F8392038AC6E38855222F /* CalendarEventRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarEventRow.swift; sourceTree = "<group>"; };
 		39E1BF1D54C5D45D14D5AD42 /* UuidV5.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UuidV5.swift; sourceTree = "<group>"; };
 		39F13541F8210D40139B57E9 /* ListsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListsTests.swift; sourceTree = "<group>"; };
+		3A643F9B9A6C7BB7A395031B /* BuildInfoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuildInfoTests.swift; sourceTree = "<group>"; };
 		3B3EFB30B8DEE3113910D329 /* ButtonStyles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ButtonStyles.swift; sourceTree = "<group>"; };
 		3B6A9F3E304118C6A55C4728 /* BiometricKeyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiometricKeyStore.swift; sourceTree = "<group>"; };
 		3E55B98A401C2DDA581BCB05 /* DayruleAppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayruleAppDelegate.swift; sourceTree = "<group>"; };
@@ -714,6 +716,7 @@
 				C69D04C04D0D3C77D0C2A384 /* ATSLocalNetworkingTests.swift */,
 				3037F2486DC68756EDD60968 /* BiometricUnlockTests.swift */,
 				460E9E84AF5DF4F41A3DAD8E /* BreachCheckTests.swift */,
+				3A643F9B9A6C7BB7A395031B /* BuildInfoTests.swift */,
 				2E0E3EF6804F26FC396E681E /* CalendarEventsTests.swift */,
 				E34B59C8D0191E0E52C125A9 /* CipherStoreTests.swift */,
 				2AC4821717947F72F6CE30AE /* ClientErrorReportsTests.swift */,
@@ -1028,10 +1031,10 @@
 			buildConfigurationList = 5F7861FC21F6A98B9DD5EE32 /* Build configuration list for PBXNativeTarget "Dayrule" */;
 			buildPhases = (
 				326060E16B148255EEC6FB55 /* Sources */,
-				B11F0457C20D1CABA5A1102D /* Embed git commit */,
 				CAC70972B1B0D82BD3D6F27D /* Resources */,
 				2A88268A5013391555208CC4 /* Frameworks */,
 				AC9E84BCCF2C01C554A0C069 /* Embed Foundation Extensions */,
+				B11F0457C20D1CABA5A1102D /* Embed git commit */,
 			);
 			buildRules = (
 			);
@@ -1146,7 +1149,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\nPLIST=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\nif [ ! -f \"${PLIST}\" ]; then\n  echo \"note: Info.plist not at ${PLIST} yet; skipping git stamp\"\n  exit 0\nfi\nCOMMIT=$(git -C \"${SRCROOT}\" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)\n/usr/libexec/PlistBuddy -c \"Set :DayruleGitCommit ${COMMIT}\" \"${PLIST}\" \\\n  || /usr/libexec/PlistBuddy -c \"Add :DayruleGitCommit string ${COMMIT}\" \"${PLIST}\"\n";
+			shellScript = "set -e\nPLIST=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\nif [ ! -f \"${PLIST}\" ]; then\n  echo \"error: Info.plist not at ${PLIST}; git stamp cannot run\"\n  exit 1\nfi\nCOMMIT=$(git -C \"${SRCROOT}\" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)\n/usr/libexec/PlistBuddy -c \"Set :DayruleGitCommit ${COMMIT}\" \"${PLIST}\" \\\n  || /usr/libexec/PlistBuddy -c \"Add :DayruleGitCommit string ${COMMIT}\" \"${PLIST}\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -1329,6 +1332,7 @@
 				C5E44A8B5F33F15B93AD724C /* AppModelSettingsHoldTests.swift in Sources */,
 				27636766A432DA9040300663 /* BiometricUnlockTests.swift in Sources */,
 				E78FC6489412F9F58F1DBACD /* BreachCheckTests.swift in Sources */,
+				92CA5A0F789941FA907E8B00 /* BuildInfoTests.swift in Sources */,
 				EAB561AE6DF8275BEB513DFE /* CalendarEventsTests.swift in Sources */,
 				B92BC3DEDEE1C309337B6152 /* CipherStoreTests.swift in Sources */,
 				890AB9F4D154C927B7762FF6 /* ClientErrorReportsTests.swift in Sources */,
@@ -1472,7 +1476,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 44;
+				CURRENT_PROJECT_VERSION = 45;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = VBZY8FBYR5;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -1636,7 +1640,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 44;
+				CURRENT_PROJECT_VERSION = 45;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = VBZY8FBYR5;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;

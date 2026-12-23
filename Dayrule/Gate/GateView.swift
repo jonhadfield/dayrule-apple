@@ -582,7 +582,7 @@ struct GateView: View {
                 }
             }
             .buttonStyle(.plain)
-            .dayruleLink()
+            .font(.body)
             .foregroundStyle(colors.textSecondary)
             .frame(minHeight: Tokens.minHit)
             .accessibilityIdentifier("\(identifier).advanced")

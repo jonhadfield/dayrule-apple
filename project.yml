@@ -11,7 +11,7 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     # Single source for app + Share/Widget (avoid ITMS-90473 CFBundleVersion mismatch).
-    CURRENT_PROJECT_VERSION: 44
+    CURRENT_PROJECT_VERSION: 45
     MARKETING_VERSION: "0.1.6"
     DEVELOPMENT_TEAM: VBZY8FBYR5
     CODE_SIGN_STYLE: Automatic
@@ -79,15 +79,17 @@ targets:
       configs:
         Debug:
           INFOPLIST_OTHER_PREPROCESSOR_FLAGS: "-DDAYRULE_DEBUG_ATS"
-    postCompileScripts:
+    # After ProcessInfoPlistFile. iOS writes the processed plist late, so a
+    # post-compile stamp is skipped on a clean build and overwritten later.
+    postBuildScripts:
       - name: Embed git commit
         basedOnDependencyAnalysis: false
         script: |
           set -e
           PLIST="${TARGET_BUILD_DIR}/${INFOPLIST_PATH}"
           if [ ! -f "${PLIST}" ]; then
-            echo "note: Info.plist not at ${PLIST} yet; skipping git stamp"
-            exit 0
+            echo "error: Info.plist not at ${PLIST}; git stamp cannot run"
+            exit 1
           fi
           COMMIT=$(git -C "${SRCROOT}" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)
           /usr/libexec/PlistBuddy -c "Set :DayruleGitCommit ${COMMIT}" "${PLIST}" \
