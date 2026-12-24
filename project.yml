@@ -75,29 +75,32 @@ targets:
         CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: Dayrule/Resources/Dayrule.entitlements
         ENABLE_HARDENED_RUNTIME[sdk=macosx*]: YES
         # Strip / keep NSAllowsLocalNetworking via Info.plist preprocess (PLAN §9.6).
+        # Git SHA is a preprocess macro so ProcessInfoPlistFile writes the stamp.
+        # The header is written by a scheme pre-action: Xcode preprocesses
+        # Info.plist before target run-script phases.
         INFOPLIST_PREPROCESS: YES
+        INFOPLIST_OTHER_PREPROCESSOR_FLAGS: "-include $(SRCROOT)/.dayrule-git/DayruleGitCommit.h"
       configs:
         Debug:
-          INFOPLIST_OTHER_PREPROCESSOR_FLAGS: "-DDAYRULE_DEBUG_ATS"
-    # After ProcessInfoPlistFile. iOS writes the processed plist late, so a
-    # post-compile stamp is skipped on a clean build and overwritten later.
-    postBuildScripts:
-      - name: Embed git commit
-        basedOnDependencyAnalysis: false
-        script: |
-          set -e
-          PLIST="${TARGET_BUILD_DIR}/${INFOPLIST_PATH}"
-          if [ ! -f "${PLIST}" ]; then
-            echo "error: Info.plist not at ${PLIST}; git stamp cannot run"
-            exit 1
-          fi
-          COMMIT=$(git -C "${SRCROOT}" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)
-          /usr/libexec/PlistBuddy -c "Set :DayruleGitCommit ${COMMIT}" "${PLIST}" \
-            || /usr/libexec/PlistBuddy -c "Add :DayruleGitCommit string ${COMMIT}" "${PLIST}"
+          INFOPLIST_OTHER_PREPROCESSOR_FLAGS: "-DDAYRULE_DEBUG_ATS -include $(SRCROOT)/.dayrule-git/DayruleGitCommit.h"
     scheme:
       testTargets:
         - DayruleTests
         - DayruleUITests
+      preActions:
+        - name: Write git commit header
+          settingsTarget: Dayrule
+          script: |
+            set -e
+            ROOT="${SRCROOT:-$PWD}"
+            mkdir -p "${ROOT}/.dayrule-git"
+            COMMIT=$(git -C "${ROOT}" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)
+            printf '%s\n' \
+              '#ifndef DAYRULE_GIT_COMMIT_H' \
+              '#define DAYRULE_GIT_COMMIT_H' \
+              "#define DAYRULE_GIT_COMMIT ${COMMIT}" \
+              '#endif' \
+              > "${ROOT}/.dayrule-git/DayruleGitCommit.h"
   DayruleShare:
     type: app-extension
     platform: iOS
@@ -162,6 +165,20 @@ targets:
 schemes:
   DayruleCI:
     build:
+      preActions:
+        - name: Write git commit header
+          settingsTarget: Dayrule
+          script: |
+            set -e
+            ROOT="${SRCROOT:-$PWD}"
+            mkdir -p "${ROOT}/.dayrule-git"
+            COMMIT=$(git -C "${ROOT}" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)
+            printf '%s\n' \
+              '#ifndef DAYRULE_GIT_COMMIT_H' \
+              '#define DAYRULE_GIT_COMMIT_H' \
+              "#define DAYRULE_GIT_COMMIT ${COMMIT}" \
+              '#endif' \
+              > "${ROOT}/.dayrule-git/DayruleGitCommit.h"
       targets:
         Dayrule: all
         DayruleTests: [test]

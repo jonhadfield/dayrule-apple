@@ -1034,7 +1034,6 @@
 				CAC70972B1B0D82BD3D6F27D /* Resources */,
 				2A88268A5013391555208CC4 /* Frameworks */,
 				AC9E84BCCF2C01C554A0C069 /* Embed Foundation Extensions */,
-				B11F0457C20D1CABA5A1102D /* Embed git commit */,
 			);
 			buildRules = (
 			);
@@ -1130,28 +1129,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
-
-/* Begin PBXShellScriptBuildPhase section */
-		B11F0457C20D1CABA5A1102D /* Embed git commit */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "Embed git commit";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "set -e\nPLIST=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\nif [ ! -f \"${PLIST}\" ]; then\n  echo \"error: Info.plist not at ${PLIST}; git stamp cannot run\"\n  exit 1\nfi\nCOMMIT=$(git -C \"${SRCROOT}\" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)\n/usr/libexec/PlistBuddy -c \"Set :DayruleGitCommit ${COMMIT}\" \"${PLIST}\" \\\n  || /usr/libexec/PlistBuddy -c \"Add :DayruleGitCommit string ${COMMIT}\" \"${PLIST}\"\n";
-		};
-/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		326060E16B148255EEC6FB55 /* Sources */ = {
@@ -1515,7 +1492,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Dayrule/Resources/Info.plist;
-				INFOPLIST_OTHER_PREPROCESSOR_FLAGS = "-DDAYRULE_DEBUG_ATS";
+				INFOPLIST_OTHER_PREPROCESSOR_FLAGS = "-DDAYRULE_DEBUG_ATS -include $(SRCROOT)/.dayrule-git/DayruleGitCommit.h";
 				INFOPLIST_PREPROCESS = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1744,6 +1721,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Dayrule/Resources/Info.plist;
+				INFOPLIST_OTHER_PREPROCESSOR_FLAGS = "-include $(SRCROOT)/.dayrule-git/DayruleGitCommit.h";
 				INFOPLIST_PREPROCESS = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

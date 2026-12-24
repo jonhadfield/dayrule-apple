@@ -9,7 +9,7 @@ enum BuildInfo {
         Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "—"
     }
 
-    /// Short git SHA stamped into Info.plist by the Embed git commit build phase.
+    /// Short git SHA expanded into Info.plist during preprocess.
     static var gitCommit: String {
         let value = Bundle.main.object(forInfoDictionaryKey: "DayruleGitCommit") as? String
         let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

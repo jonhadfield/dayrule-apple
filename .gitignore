@@ -8,6 +8,9 @@ PLAN.md
 claudedocs/
 docs/security-audit-*.md
 
+# Generated git stamp header (scheme pre-action)
+.dayrule-git/
+
 # Xcode
 **/xcuserdata/
 **/xcodecloud/

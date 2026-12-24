@@ -240,12 +240,9 @@ final class DayruleUITests: XCTestCase {
     private func launchPrepared(_ app: XCUIApplication) {
         #if os(macOS)
         // Stuck Debug Dayrule makes launch()'s terminate fail and leaves the
-        // UI test attached to a process with no window.
-        for running in NSRunningApplication.runningApplications(
-            withBundleIdentifier: "uk.co.lessknown.dayrule"
-        ) {
-            _ = running.forceTerminate()
-        }
+        // UI test attached to a process with no window. Leave a separately
+        // installed Dayrule session alone.
+        terminateTestOwnedDayrule()
         Thread.sleep(forTimeInterval: 1)
         #endif
         app.launch()
@@ -255,11 +252,7 @@ final class DayruleUITests: XCTestCase {
         if !window.waitForExistence(timeout: 8) {
             // A previous terminate can leave the next launch with menus and no
             // window. Relaunch once before failing the wait.
-            for running in NSRunningApplication.runningApplications(
-                withBundleIdentifier: "uk.co.lessknown.dayrule"
-            ) {
-                _ = running.forceTerminate()
-            }
+            terminateTestOwnedDayrule()
             Thread.sleep(forTimeInterval: 1)
             app.launch()
             app.activate()
@@ -269,6 +262,25 @@ final class DayruleUITests: XCTestCase {
         if window.exists { window.click() }
         #endif
     }
+
+    #if os(macOS)
+    /// UI-test hosts live under DerivedData / Build/Products. An installed
+    /// copy in /Applications is a different session.
+    @MainActor
+    private func terminateTestOwnedDayrule() {
+        for running in NSRunningApplication.runningApplications(
+            withBundleIdentifier: "uk.co.lessknown.dayrule"
+        ) {
+            guard isTestOwned(running) else { continue }
+            _ = running.forceTerminate()
+        }
+    }
+
+    private func isTestOwned(_ running: NSRunningApplication) -> Bool {
+        let path = running.executableURL?.path ?? running.bundleURL?.path ?? ""
+        return path.contains("/DerivedData/") || path.contains("/Build/Products/")
+    }
+    #endif
 
     /// Gate brand is a heading (`gate.brand`), not a StaticText labelled Dayrule.
     @MainActor
@@ -397,13 +409,23 @@ final class DayruleUITests: XCTestCase {
             // NavigationSplitView's AppKit split; role description is the name.
             return element.label.isEmpty
                 || element.label.localizedCaseInsensitiveCompare("split group") == .orderedSame
-        case .group where (element.label.isEmpty
-            || element.label.localizedCaseInsensitiveCompare("group") == .orderedSame)
-            && (abs(element.frame.height - window.height) < 2
-                || abs(element.frame.width - window.width) < 2):
-            // SwiftUI hosting view and split columns: unlabelled layout groups
-            // around already-labelled Sidebar / list content.
-            return true
+        case .group:
+            // SwiftUI hosting view fills the window. Split columns match the
+            // window height and sit on a leading or trailing edge. App-owned
+            // groups keep an identifier or a real label.
+            guard element.identifier.isEmpty else { return false }
+            let unnamed = element.label.isEmpty
+                || element.label.localizedCaseInsensitiveCompare("group") == .orderedSame
+            guard unnamed else { return false }
+            let fullHeight = abs(element.frame.height - window.height) < 2
+            let fullWidth = abs(element.frame.width - window.width) < 2
+            let hugsLeading = abs(element.frame.minX - window.minX) < 2
+            let hugsTrailing = abs(element.frame.maxX - window.maxX) < 2
+            let hugsTop = abs(element.frame.minY - window.minY) < 2
+            let hugsBottom = abs(element.frame.maxY - window.maxY) < 2
+            return (fullWidth && fullHeight)
+                || (fullHeight && (hugsLeading || hugsTrailing))
+                || (fullWidth && (hugsTop || hugsBottom))
         default:
             // Touch Bar items a focused field adds (text suggestions).
             return touchBarFrames.contains(NSStringFromRect(element.frame))
