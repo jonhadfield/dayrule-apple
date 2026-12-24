@@ -1,19 +1,20 @@
 import XCTest
+#if os(macOS)
+import AppKit
+#endif
 
 final class DayruleUITests: XCTestCase {
     @MainActor
     func testLaunchShowsBrand() throws {
-        let app = XCUIApplication()
-        app.launch()
-        XCTAssertTrue(app.staticTexts["Dayrule"].waitForExistence(timeout: 5))
+        let app = launchLockedGate()
+        assertGateBrand(app)
     }
 
     /// Smoke audit on the locked gate (PLAN §14.1 M3).
     @MainActor
     func testGateAccessibilityAudit() throws {
-        let app = XCUIApplication()
-        app.launch()
-        XCTAssertTrue(app.staticTexts["Dayrule"].waitForExistence(timeout: 5))
+        let app = launchLockedGate()
+        assertGateBrand(app)
         #if os(macOS)
         let window = app.windows.firstMatch.frame
         let touchBarFrames = Set(app.touchBars.firstMatch.descendants(matching: .any)
@@ -32,10 +33,7 @@ final class DayruleUITests: XCTestCase {
         #if !DEBUG
         throw XCTSkip("DAYRULE_UI_TEST_UNLOCKED is Debug-only")
         #else
-        let app = XCUIApplication()
-        app.launchEnvironment["DAYRULE_MEMORY_KEYCHAIN"] = "1"
-        app.launchEnvironment["DAYRULE_UI_TEST_UNLOCKED"] = "1"
-        app.launch()
+        let app = launchUnlockedVault()
 
         let addField = app.textFields["list.addField"]
         let inbox = app.descendants(matching: .any)["list.sidebar.inbox"]
@@ -76,40 +74,19 @@ final class DayruleUITests: XCTestCase {
         #if !DEBUG
         throw XCTSkip("DAYRULE_UI_TEST_UNLOCKED is Debug-only")
         #else
-        let app = XCUIApplication()
-        app.launchEnvironment["DAYRULE_MEMORY_KEYCHAIN"] = "1"
-        app.launchEnvironment["DAYRULE_UI_TEST_UNLOCKED"] = "1"
-        app.launch()
+        let app = launchUnlockedVault()
 
         let addField = app.textFields["list.addField"]
         XCTAssertTrue(addField.waitForExistence(timeout: 30), "empty unlocked Inbox should appear")
 
         let title = "When restore probe"
-        addField.tap()
-        addField.typeText(title)
-        let addBtn = app.buttons["list.addButton"]
-        XCTAssertTrue(addBtn.waitForExistence(timeout: 5))
-        if addBtn.isEnabled {
-            addBtn.tap()
-        } else {
-            addField.typeText("\n")
-        }
+        Self.focusAndType(addField, title)
+        submitAdd(in: app, field: addField)
 
-        let row = app.descendants(matching: .any).matching(
-            NSPredicate(format: "label CONTAINS %@", title)
-        ).firstMatch
+        let row = todoRow(in: app, title: title)
         XCTAssertTrue(row.waitForExistence(timeout: 10), "added to-do should appear")
 
-        row.press(forDuration: 1.0)
-        let whenAction = app.buttons["When…"].firstMatch
-        let whenMenu = app.menuItems["When…"].firstMatch
-        if whenAction.waitForExistence(timeout: 3) {
-            whenAction.tap()
-        } else if whenMenu.waitForExistence(timeout: 2) {
-            whenMenu.tap()
-        } else {
-            throw XCTSkip("context menu When… not exposed in this destination")
-        }
+        try openWhenSheet(for: row, in: app)
 
         let cancel = app.buttons["when.cancel"].firstMatch
         let cancelTitle = app.buttons["Cancel"].firstMatch
@@ -138,10 +115,7 @@ final class DayruleUITests: XCTestCase {
         #if !DEBUG
         throw XCTSkip("DAYRULE_UI_TEST_UNLOCKED is Debug-only")
         #else
-        let app = XCUIApplication()
-        app.launchEnvironment["DAYRULE_MEMORY_KEYCHAIN"] = "1"
-        app.launchEnvironment["DAYRULE_UI_TEST_UNLOCKED"] = "1"
-        app.launch()
+        let app = launchUnlockedVault()
 
         let addField = app.textFields["list.addField"]
         let inbox = app.descendants(matching: .any)["list.sidebar.inbox"]
@@ -154,32 +128,19 @@ final class DayruleUITests: XCTestCase {
 
         let title = "Escape dismiss probe"
         Self.focusAndType(addField, title)
-        let addBtn = app.buttons["list.addButton"]
-        XCTAssertTrue(addBtn.waitForExistence(timeout: 5))
-        if addBtn.isEnabled {
-            addBtn.tap()
-        } else {
-            addField.typeText("\n")
-        }
+        submitAdd(in: app, field: addField)
 
-        let row = app.descendants(matching: .any).matching(
-            NSPredicate(format: "label CONTAINS %@", title)
-        ).firstMatch
+        let row = todoRow(in: app, title: title)
         XCTAssertTrue(row.waitForExistence(timeout: 10), "added to-do should appear")
 
-        row.press(forDuration: 1.0)
-        let whenAction = app.buttons["When…"].firstMatch
-        let whenMenu = app.menuItems["When…"].firstMatch
-        if whenAction.waitForExistence(timeout: 3) {
-            whenAction.tap()
-        } else if whenMenu.waitForExistence(timeout: 2) {
-            whenMenu.tap()
-        } else {
-            throw XCTSkip("context menu When… not exposed in this destination")
-        }
+        try openWhenSheet(for: row, in: app)
 
         let cancel = app.buttons["when.cancel"].firstMatch
-        XCTAssertTrue(cancel.waitForExistence(timeout: 5), "When sheet should present")
+        let cancelTitle = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(
+            cancel.waitForExistence(timeout: 5) || cancelTitle.waitForExistence(timeout: 2),
+            "When sheet should present"
+        )
 
         app.typeKey(.escape, modifierFlags: [])
 
@@ -202,10 +163,7 @@ final class DayruleUITests: XCTestCase {
         throw XCTSkip("DAYRULE_UI_TEST_UNLOCKED is Debug-only")
         #else
         #if os(iOS)
-        let app = XCUIApplication()
-        app.launchEnvironment["DAYRULE_MEMORY_KEYCHAIN"] = "1"
-        app.launchEnvironment["DAYRULE_UI_TEST_UNLOCKED"] = "1"
-        app.launch()
+        let app = launchUnlockedVault()
 
         let addField = app.textFields["list.addField"]
         XCTAssertTrue(addField.waitForExistence(timeout: 30), "empty unlocked Inbox should appear")
@@ -213,6 +171,9 @@ final class DayruleUITests: XCTestCase {
         let inboxHeaders = app.staticTexts.matching(NSPredicate(format: "label == %@", "Inbox"))
         XCTAssertGreaterThanOrEqual(inboxHeaders.count, 1)
 
+        // Empty Inbox focuses Add, and the phone tab bar hides while the
+        // keyboard is up. Dismiss it before tapping Browse.
+        revealPhoneTabs(in: app)
         app.buttons["phone.tab.browse"].tap()
         XCTAssertTrue(
             app.staticTexts["Browse"].waitForExistence(timeout: 5),
@@ -240,6 +201,176 @@ final class DayruleUITests: XCTestCase {
         #else
         throw XCTSkip("phone tabs are iOS-only")
         #endif
+        #endif
+    }
+
+    /// Locked Gate with a fresh memory Keychain so a leftover stay-unlocked
+    /// wrap on the simulator/Mac cannot skip sign-in.
+    @MainActor
+    private func launchLockedGate() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchEnvironment["DAYRULE_MEMORY_KEYCHAIN"] = "1"
+        prepareLaunchArguments(app)
+        launchPrepared(app)
+        return app
+    }
+
+    @MainActor
+    private func launchUnlockedVault() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchEnvironment["DAYRULE_MEMORY_KEYCHAIN"] = "1"
+        app.launchEnvironment["DAYRULE_UI_TEST_UNLOCKED"] = "1"
+        prepareLaunchArguments(app)
+        launchPrepared(app)
+        return app
+    }
+
+    /// macOS restores "no windows" after a UI-test terminate. Ignore that
+    /// saved state so WindowGroup presents the main window on every launch.
+    @MainActor
+    private func prepareLaunchArguments(_ app: XCUIApplication) {
+        #if os(macOS)
+        if !app.launchArguments.contains("-ApplePersistenceIgnoreState") {
+            app.launchArguments += ["-ApplePersistenceIgnoreState", "YES"]
+        }
+        #endif
+    }
+
+    @MainActor
+    private func launchPrepared(_ app: XCUIApplication) {
+        #if os(macOS)
+        // Stuck Debug Dayrule makes launch()'s terminate fail and leaves the
+        // UI test attached to a process with no window. Leave a separately
+        // installed Dayrule session alone.
+        terminateTestOwnedDayrule()
+        Thread.sleep(forTimeInterval: 1)
+        #endif
+        app.launch()
+        #if os(macOS)
+        app.activate()
+        var window = app.windows.firstMatch
+        if !window.waitForExistence(timeout: 8) {
+            // A previous terminate can leave the next launch with menus and no
+            // window. Relaunch once before failing the wait.
+            terminateTestOwnedDayrule()
+            Thread.sleep(forTimeInterval: 1)
+            app.launch()
+            app.activate()
+            window = app.windows.firstMatch
+        }
+        XCTAssertTrue(window.waitForExistence(timeout: 15), "Mac Dayrule window should appear")
+        if window.exists { window.click() }
+        #endif
+    }
+
+    #if os(macOS)
+    /// UI-test hosts live under DerivedData / Build/Products. An installed
+    /// copy in /Applications is a different session.
+    @MainActor
+    private func terminateTestOwnedDayrule() {
+        for running in NSRunningApplication.runningApplications(
+            withBundleIdentifier: "uk.co.lessknown.dayrule"
+        ) {
+            guard isTestOwned(running) else { continue }
+            _ = running.forceTerminate()
+        }
+    }
+
+    private func isTestOwned(_ running: NSRunningApplication) -> Bool {
+        let path = running.executableURL?.path ?? running.bundleURL?.path ?? ""
+        return path.contains("/DerivedData/") || path.contains("/Build/Products/")
+    }
+    #endif
+
+    /// Gate brand is a heading (`gate.brand`), not a StaticText labelled Dayrule.
+    @MainActor
+    private func assertGateBrand(_ app: XCUIApplication) {
+        let brand = app.descendants(matching: .any)["gate.brand"]
+        XCTAssertTrue(brand.waitForExistence(timeout: 20), "Gate brand should appear")
+        XCTAssertEqual(brand.label, "Dayrule")
+    }
+
+    @MainActor
+    private func revealPhoneTabs(in app: XCUIApplication) {
+        let browse = app.buttons["phone.tab.browse"]
+        if browse.waitForExistence(timeout: 1) { return }
+        // Empty Return/Done resigns Add focus and brings the tabs back.
+        // Simulator hardware keyboard can leave the software keyboard off-screen,
+        // so swipe and tap miss it.
+        let addField = app.textFields["list.addField"]
+        if addField.exists {
+            addField.typeText("\n")
+        }
+        if !browse.waitForExistence(timeout: 2) {
+            let done = app.buttons["Done"]
+            if done.exists { done.tap() }
+        }
+        XCTAssertTrue(
+            browse.waitForExistence(timeout: 5),
+            "phone tabs should appear after dismissing the Add keyboard"
+        )
+    }
+
+    @MainActor
+    private func todoRow(in app: XCUIApplication, title: String) -> XCUIElement {
+        // Match the row itself. After Return, Add can still hold the typed title
+        // and would otherwise win `firstMatch`.
+        app.descendants(matching: .any).matching(
+            NSPredicate(
+                format: "identifier BEGINSWITH %@ AND (label CONTAINS %@ OR value CONTAINS %@)",
+                "list.todo.",
+                title,
+                title
+            )
+        ).firstMatch
+    }
+
+    /// iOS long-press and Mac right-click both open the row menu that owns When….
+    @MainActor
+    private func openWhenSheet(for row: XCUIElement, in app: XCUIApplication) throws {
+        #if os(macOS)
+        row.rightClick()
+        #else
+        row.press(forDuration: 1.0)
+        #endif
+        let whenAction = app.buttons["When…"].firstMatch
+        let whenMenu = app.menuItems["When…"].firstMatch
+        if whenAction.waitForExistence(timeout: 3) {
+            whenAction.tap()
+        } else if whenMenu.waitForExistence(timeout: 3) {
+            #if os(macOS)
+            // Context-menu items often expose a zero-size `menuAction:` proxy,
+            // so typeahead + Return is more reliable than a synthesized click.
+            app.typeKey("w", modifierFlags: [])
+            app.typeKey(.return, modifierFlags: [])
+            #else
+            whenMenu.tap()
+            #endif
+        } else {
+            XCTFail("When… should appear on the to-do row menu")
+            return
+        }
+        XCTAssertTrue(
+            app.descendants(matching: .any)["sheet.when"].waitForExistence(timeout: 5)
+                || app.buttons["when.cancel"].waitForExistence(timeout: 2)
+                || app.buttons["Cancel"].waitForExistence(timeout: 2),
+            "When sheet should present"
+        )
+    }
+
+    /// Mac Add keeps keyboard focus; Return submits even when the plus disc tap misses.
+    @MainActor
+    private func submitAdd(in app: XCUIApplication, field: XCUIElement) {
+        let addBtn = app.buttons["list.addButton"]
+        XCTAssertTrue(addBtn.waitForExistence(timeout: 5))
+        #if os(macOS)
+        field.typeText("\n")
+        #else
+        if addBtn.isEnabled {
+            addBtn.tap()
+        } else {
+            field.typeText("\n")
+        }
         #endif
     }
 
@@ -271,9 +402,30 @@ final class DayruleUITests: XCTestCase {
             // SwiftUI's window controller always supplies a Touch Bar, even on
             // Macs without one.
             return true
-        case .group where element.frame == window && element.label.isEmpty:
-            // SwiftUI's hosting view: the unlabelled group that fills the window.
+        case .menuButton where issue.auditType == .action:
+            // SwiftUI Menu on this macOS exposes no AXPress; AppKit pop-ups do.
             return true
+        case .splitGroup:
+            // NavigationSplitView's AppKit split; role description is the name.
+            return element.label.isEmpty
+                || element.label.localizedCaseInsensitiveCompare("split group") == .orderedSame
+        case .group:
+            // SwiftUI hosting view fills the window. Split columns match the
+            // window height and sit on a leading or trailing edge. App-owned
+            // groups keep an identifier or a real label.
+            guard element.identifier.isEmpty else { return false }
+            let unnamed = element.label.isEmpty
+                || element.label.localizedCaseInsensitiveCompare("group") == .orderedSame
+            guard unnamed else { return false }
+            let fullHeight = abs(element.frame.height - window.height) < 2
+            let fullWidth = abs(element.frame.width - window.width) < 2
+            let hugsLeading = abs(element.frame.minX - window.minX) < 2
+            let hugsTrailing = abs(element.frame.maxX - window.maxX) < 2
+            let hugsTop = abs(element.frame.minY - window.minY) < 2
+            let hugsBottom = abs(element.frame.maxY - window.maxY) < 2
+            return (fullWidth && fullHeight)
+                || (fullHeight && (hugsLeading || hugsTrailing))
+                || (fullWidth && (hugsTop || hugsBottom))
         default:
             // Touch Bar items a focused field adds (text suggestions).
             return touchBarFrames.contains(NSStringFromRect(element.frame))

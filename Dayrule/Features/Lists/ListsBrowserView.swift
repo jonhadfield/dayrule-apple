@@ -674,6 +674,8 @@ struct ListsBrowserView: View {
     private func splitBrowser(colors: DayruleColors) -> some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             sidebarList(colors: colors, phoneLinks: false)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Sidebar")
                 .navigationTitle("Dayrule")
                 .navigationSplitViewColumnWidth(
                     min: 260,
@@ -888,6 +890,7 @@ struct ListsBrowserView: View {
         List(selection: $selection) {
             sidebarRows(colors: colors)
         }
+        .accessibilityLabel("Sidebar")
         .listStyle(.sidebar)
         // No macScrollFill — keep the system sidebar’s muted taupe overlay knobs.
         .dayrulePaperList()
@@ -1504,6 +1507,7 @@ struct ListsBrowserView: View {
             }
         }
         .listStyle(.plain)
+        .accessibilityLabel(list.title)
         // Sidebar-tinted knobs (not page `bg`) so the detail rail matches the
         // left column’s light-brown overlay instead of cool system grey.
         .dayrulePaperList(macScrollFill: colors.sidebar)

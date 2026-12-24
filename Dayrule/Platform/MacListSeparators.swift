@@ -291,6 +291,8 @@ struct MacSidebarChrome: NSViewRepresentable {
         {
             sidebar.layer?.backgroundColor = nsFill.cgColor
         }
+        // The split column is an AppKit group around the labelled outline.
+        sidebar.setAccessibilityLabel("Sidebar")
     }
 }
 #endif
