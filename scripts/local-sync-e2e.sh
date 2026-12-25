@@ -78,6 +78,7 @@ else
 fi
 
 cd "$ROOT"
+./scripts/write-git-commit.sh
 command -v xcodegen >/dev/null && xcodegen generate
 
 python3 - <<'PY'

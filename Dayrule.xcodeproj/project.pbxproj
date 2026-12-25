@@ -437,6 +437,7 @@
 		C27C6E4851E216FA86CFF166 /* DayruleCheckbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayruleCheckbox.swift; sourceTree = "<group>"; };
 		C5988F00B2890D3A2CEB69C2 /* DomainVectorsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainVectorsTests.swift; sourceTree = "<group>"; };
 		C69D04C04D0D3C77D0C2A384 /* ATSLocalNetworkingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ATSLocalNetworkingTests.swift; sourceTree = "<group>"; };
+		C6AC8EFF97F1022D8D8485AB /* GitCommit.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = GitCommit.xcconfig; sourceTree = "<group>"; };
 		C91757075DD49299DC548210 /* AreaDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AreaDetailView.swift; sourceTree = "<group>"; };
 		C942B430CC88069BEDE2588C /* DeviceUnlockPrefs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceUnlockPrefs.swift; sourceTree = "<group>"; };
 		C9DB67593F5F177017269F6B /* VaultToEntitiesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultToEntitiesTests.swift; sourceTree = "<group>"; };
@@ -558,6 +559,7 @@
 		2BAA75566B36932EE3C0845B = {
 			isa = PBXGroup;
 			children = (
+				958EBDDB063F284621CE8FAC /* .dayrule-git */,
 				60B9B711583D9F1BCC5AAE73 /* Dayrule */,
 				48428425ED59F387DB391AB4 /* DayruleShare */,
 				9B4850277D72E4C66AE96595 /* DayruleTests */,
@@ -703,6 +705,14 @@
 				D027C69C0928AE7335F6869E /* ShareInboxSupport.swift */,
 			);
 			path = ShareInbox;
+			sourceTree = "<group>";
+		};
+		958EBDDB063F284621CE8FAC /* .dayrule-git */ = {
+			isa = PBXGroup;
+			children = (
+				C6AC8EFF97F1022D8D8485AB /* GitCommit.xcconfig */,
+			);
+			path = ".dayrule-git";
 			sourceTree = "<group>";
 		};
 		9B4850277D72E4C66AE96595 /* DayruleTests */ = {
@@ -1480,6 +1490,7 @@
 		};
 		3268F1BF32F9865669F5BCD8 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = C6AC8EFF97F1022D8D8485AB /* GitCommit.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -1492,7 +1503,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Dayrule/Resources/Info.plist;
-				INFOPLIST_OTHER_PREPROCESSOR_FLAGS = "-DDAYRULE_DEBUG_ATS -include $(SRCROOT)/.dayrule-git/DayruleGitCommit.h";
+				INFOPLIST_OTHER_PREPROCESSOR_FLAGS = "-DDAYRULE_DEBUG_ATS";
 				INFOPLIST_PREPROCESS = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1709,6 +1720,7 @@
 		};
 		EF20D8BAEF5942D8D246323F /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = C6AC8EFF97F1022D8D8485AB /* GitCommit.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -1721,7 +1733,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Dayrule/Resources/Info.plist;
-				INFOPLIST_OTHER_PREPROCESSOR_FLAGS = "-include $(SRCROOT)/.dayrule-git/DayruleGitCommit.h";
+				INFOPLIST_OTHER_PREPROCESSOR_FLAGS = "";
 				INFOPLIST_PREPROCESS = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

@@ -8,7 +8,7 @@ PLAN.md
 claudedocs/
 docs/security-audit-*.md
 
-# Generated git stamp header (scheme pre-action)
+# Generated git stamp xcconfig (scripts/write-git-commit.sh)
 .dayrule-git/
 
 # Xcode

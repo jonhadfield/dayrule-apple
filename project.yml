@@ -75,32 +75,27 @@ targets:
         CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: Dayrule/Resources/Dayrule.entitlements
         ENABLE_HARDENED_RUNTIME[sdk=macosx*]: YES
         # Strip / keep NSAllowsLocalNetworking via Info.plist preprocess (PLAN §9.6).
-        # Git SHA is a preprocess macro so ProcessInfoPlistFile writes the stamp.
-        # The header is written by a scheme pre-action: Xcode preprocesses
-        # Info.plist before target run-script phases.
+        # Git SHA comes from GitCommit.xcconfig so xcodebuild does not need a
+        # scheme pre-action. Write the xcconfig before generate/build.
         INFOPLIST_PREPROCESS: YES
-        INFOPLIST_OTHER_PREPROCESSOR_FLAGS: "-include $(SRCROOT)/.dayrule-git/DayruleGitCommit.h"
+        INFOPLIST_OTHER_PREPROCESSOR_FLAGS: ""
       configs:
         Debug:
-          INFOPLIST_OTHER_PREPROCESSOR_FLAGS: "-DDAYRULE_DEBUG_ATS -include $(SRCROOT)/.dayrule-git/DayruleGitCommit.h"
+          INFOPLIST_OTHER_PREPROCESSOR_FLAGS: "-DDAYRULE_DEBUG_ATS"
+    configFiles:
+      Debug: .dayrule-git/GitCommit.xcconfig
+      Release: .dayrule-git/GitCommit.xcconfig
     scheme:
       testTargets:
         - DayruleTests
         - DayruleUITests
       preActions:
-        - name: Write git commit header
+        - name: Write git commit xcconfig
           settingsTarget: Dayrule
           script: |
             set -e
             ROOT="${SRCROOT:-$PWD}"
-            mkdir -p "${ROOT}/.dayrule-git"
-            COMMIT=$(git -C "${ROOT}" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)
-            printf '%s\n' \
-              '#ifndef DAYRULE_GIT_COMMIT_H' \
-              '#define DAYRULE_GIT_COMMIT_H' \
-              "#define DAYRULE_GIT_COMMIT ${COMMIT}" \
-              '#endif' \
-              > "${ROOT}/.dayrule-git/DayruleGitCommit.h"
+            SRCROOT="$ROOT" "${ROOT}/scripts/write-git-commit.sh"
   DayruleShare:
     type: app-extension
     platform: iOS
@@ -166,19 +161,12 @@ schemes:
   DayruleCI:
     build:
       preActions:
-        - name: Write git commit header
+        - name: Write git commit xcconfig
           settingsTarget: Dayrule
           script: |
             set -e
             ROOT="${SRCROOT:-$PWD}"
-            mkdir -p "${ROOT}/.dayrule-git"
-            COMMIT=$(git -C "${ROOT}" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)
-            printf '%s\n' \
-              '#ifndef DAYRULE_GIT_COMMIT_H' \
-              '#define DAYRULE_GIT_COMMIT_H' \
-              "#define DAYRULE_GIT_COMMIT ${COMMIT}" \
-              '#endif' \
-              > "${ROOT}/.dayrule-git/DayruleGitCommit.h"
+            SRCROOT="$ROOT" "${ROOT}/scripts/write-git-commit.sh"
       targets:
         Dayrule: all
         DayruleTests: [test]

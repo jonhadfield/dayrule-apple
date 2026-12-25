@@ -147,15 +147,18 @@ final class SyncUITests: XCTestCase {
 
     /// Paste into a SecureField. `typeText` often drops characters, which made
     /// password and confirm diverge when only one field fell back to typing.
+    /// A successful Paste tap can still leave the first field empty on newer
+    /// simulators, so retry until the SecureField shows a filled value.
     @MainActor
     private func pasteSecure(_ field: XCUIElement, _ text: String, in app: XCUIApplication) {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         #if canImport(UIKit)
-        UIPasteboard.general.string = text
         for _ in 0..<3 {
+            UIPasteboard.general.string = text
             if !field.isHittable {
                 app.swipeUp()
             }
+            clearSecure(field, in: app)
             field.tap()
             dismissStrongPasswordIfNeeded(in: app)
             allowPasteIfAsked(in: app)
@@ -164,14 +167,44 @@ final class SyncUITests: XCTestCase {
             if paste.waitForExistence(timeout: 2) {
                 paste.tap()
                 allowPasteIfAsked(in: app)
-                RunLoop.current.run(until: Date().addingTimeInterval(0.3))
-                return
+                dismissStrongPasswordIfNeeded(in: app)
+                if waitUntilSecureFilled(field, length: text.count) {
+                    return
+                }
             }
             // Dismiss a half-open edit menu before retrying.
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
         }
         #endif
         XCTFail("could not paste into \(field.identifier)")
+    }
+
+    @MainActor
+    private func clearSecure(_ field: XCUIElement, in app: XCUIApplication) {
+        field.tap()
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        let current = field.value as? String ?? ""
+        let placeholder = field.placeholderValue ?? ""
+        let filled = !current.isEmpty && current != placeholder
+        let deletes = String(
+            repeating: XCUIKeyboardKey.delete.rawValue,
+            count: filled ? current.count + 8 : 48
+        )
+        field.typeText(deletes)
+    }
+
+    @MainActor
+    private func waitUntilSecureFilled(_ field: XCUIElement, length: Int) -> Bool {
+        let deadline = Date().addingTimeInterval(1.5)
+        while Date() < deadline {
+            let value = field.value as? String ?? ""
+            let placeholder = field.placeholderValue ?? ""
+            if value.count == length, value != placeholder {
+                return true
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+        return false
     }
 
     @MainActor
@@ -185,7 +218,7 @@ final class SyncUITests: XCTestCase {
     @MainActor
     private func allowPasteIfAsked(in app: XCUIApplication) {
         let allow = app.alerts.buttons["Allow Paste"]
-        if allow.exists {
+        if allow.waitForExistence(timeout: 0.6) {
             allow.tap()
         }
     }
