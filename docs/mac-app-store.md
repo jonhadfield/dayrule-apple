@@ -27,7 +27,7 @@ list type / PrivacyCover `#32`, text size, crash reports, a11y Dynamic
 Type polish, Add Done pill). (**0.1.4** / earlier trains as noted in
 `docs/security-checklist.md`.) Production floors are `MIN_IOS_BUILD` **38**
 and `MIN_MACOS_BUILD` **35**.
-**0.1.6** iOS+Mac build **44** archived + uploaded 2026-12-21. **0.1.6** iOS+Mac build **45** archived + uploaded 2026-12-23 (iPhone compact list alignment, listing-capture identity checks, Mac capture window pick, Gate/Inbox accessibility labels). Next store/TF cut from **0.1.6** / build **46+**.
+**0.1.6** iOS+Mac build **44** archived + uploaded 2026-12-21. **0.1.6** iOS+Mac build **45** archived + uploaded 2026-12-23 (iPhone compact list alignment, listing-capture identity checks, Mac capture window pick, Gate/Inbox accessibility labels). **0.1.6** iOS+Mac build **46** archived + uploaded 2026-12-24 (iOS About git commit stamp). Next store/TF cut from **0.1.6** / build **47+**.
 
 1. **Archive + upload** the next Mac build when cutting again. Organizer:
    **Distribute App → App Store Connect**. The local keychain may only have

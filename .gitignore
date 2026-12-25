@@ -7,6 +7,8 @@ PLAN.md
 # Internal / agent working notes
 claudedocs/
 docs/security-audit-*.md
+.agents/
+skills-lock.json
 
 # Generated git stamp xcconfig (scripts/write-git-commit.sh)
 .dayrule-git/
