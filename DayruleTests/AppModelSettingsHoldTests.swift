@@ -50,7 +50,12 @@ struct AppModelSettingsHoldTests {
         model.endSettingsPresentation()
         #expect(model.entitiesEpoch == epoch)
 
-        try? await Task.sleep(for: .milliseconds(250))
+        let deadline = ContinuousClock.now + .seconds(2)
+        while model.testingListRefreshPending || model.testingSettingsHoldsListRefresh,
+              ContinuousClock.now < deadline
+        {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
         #expect(model.entitiesEpoch == epoch + 1)
         #expect(!model.testingListRefreshPending)
         #expect(!model.testingSettingsHoldsListRefresh)

@@ -11,8 +11,8 @@
          <ExecutionAction
             ActionType = "Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.ShellScriptAction">
             <ActionContent
-               title = "Write git commit header"
-               scriptText = "set -e&#10;ROOT=&quot;${SRCROOT:-$PWD}&quot;&#10;mkdir -p &quot;${ROOT}/.dayrule-git&quot;&#10;COMMIT=$(git -C &quot;${ROOT}&quot; rev-parse --short=12 HEAD 2&gt;/dev/null || echo unknown)&#10;printf &apos;%s\n&apos; \&#10;  &apos;#ifndef DAYRULE_GIT_COMMIT_H&apos; \&#10;  &apos;#define DAYRULE_GIT_COMMIT_H&apos; \&#10;  &quot;#define DAYRULE_GIT_COMMIT ${COMMIT}&quot; \&#10;  &apos;#endif&apos; \&#10;  &gt; &quot;${ROOT}/.dayrule-git/DayruleGitCommit.h&quot;&#10;">
+               title = "Write git commit xcconfig"
+               scriptText = "set -e&#10;ROOT=&quot;${SRCROOT:-$PWD}&quot;&#10;SRCROOT=&quot;$ROOT&quot; &quot;${ROOT}/scripts/write-git-commit.sh&quot;&#10;">
                <EnvironmentBuildable>
                   <BuildableReference
                      BuildableIdentifier = "primary"
