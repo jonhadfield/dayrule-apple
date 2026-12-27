@@ -461,8 +461,11 @@ final class DayruleUITests: XCTestCase {
     @MainActor
     private func revealOrgChrome(in app: XCUIApplication) {
         #if os(iOS)
+        // Empty Inbox focuses Add, and the keyboard hides the phone tab bar.
+        // Dismiss first so Browse / Inbox exist before choosing a path.
+        dismissKeyboardIfNeeded(in: app)
         let browse = app.buttons["phone.tab.browse"]
-        if browse.exists || app.buttons["phone.tab.inbox"].exists {
+        if browse.waitForExistence(timeout: 2) || app.buttons["phone.tab.inbox"].exists {
             revealPhoneTabs(in: app)
             app.buttons["phone.tab.browse"].tap()
         } else if !app.buttons["browse.newList"].exists {
@@ -480,21 +483,50 @@ final class DayruleUITests: XCTestCase {
     @MainActor
     private func dismissKeyboardIfNeeded(in app: XCUIApplication) {
         #if os(iOS)
-        if app.keyboards.firstMatch.exists {
-            let hide = app.buttons["Hide keyboard"]
-            let done = app.buttons["Done"]
-            if hide.exists {
-                hide.tap()
-            } else if done.exists {
-                done.tap()
-            } else if app.textFields["list.addField"].exists {
-                app.textFields["list.addField"].typeText("\n")
+        guard app.keyboards.firstMatch.exists else { return }
+        let hideOnKeyboard = app.keyboards.buttons["Hide keyboard"]
+        let hide = app.buttons["Hide keyboard"]
+        let done = app.buttons["Done"]
+        if hideOnKeyboard.exists {
+            hideOnKeyboard.tap()
+        } else if hide.exists {
+            hide.tap()
+        } else if done.exists {
+            done.tap()
+        } else if !resignFocusedField(in: app) {
+            if app.navigationBars.firstMatch.exists {
+                app.navigationBars.firstMatch.coordinate(
+                    withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)
+                ).tap()
             } else {
                 app.swipeDown()
             }
-            _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 3)
+        }
+        if app.keyboards.firstMatch.exists {
+            app.swipeDown()
+        }
+        _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 3)
+        #endif
+    }
+
+    /// Empty Return resigns Add and the project / area title fields.
+    @MainActor
+    private func resignFocusedField(in app: XCUIApplication) -> Bool {
+        #if os(iOS)
+        for id in ["project.title", "area.title", "project.addField", "area.addField", "list.addField"] {
+            let field = app.textFields[id]
+            if field.exists {
+                field.typeText("\n")
+                return true
+            }
+        }
+        let search = app.searchFields.firstMatch
+        if search.exists {
+            search.typeText("\n")
+            return true
         }
         #endif
+        return false
     }
 
     @MainActor
