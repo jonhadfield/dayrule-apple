@@ -116,26 +116,27 @@ enum Find {
             docs.append(Doc(
                 id: "area:\(a.id)",
                 kind: .area,
-                title: a.title.isEmpty ? "Untitled area" : a.title,
+                title: a.title.isEmpty ? "New Area" : a.title,
                 detail: "Area",
                 destination: .area(a.id),
                 todoId: nil,
-                text: a.title,
+                // Empty titles still match the sidebar name and "Untitled".
+                text: a.title.isEmpty ? "New Area Untitled area" : a.title,
                 notes: "",
                 tags: ""
             ))
         }
         for p in e.projects.values where !Lists.isTrashed(e, .project(p)) {
             let area = p.areaId.flatMap { e.areas[$0] }
-            let detail = area.map { "Project in \($0.title.isEmpty ? "Untitled area" : $0.title)" } ?? "Project"
+            let detail = area.map { "Project in \($0.title.isEmpty ? "New Area" : $0.title)" } ?? "Project"
             docs.append(Doc(
                 id: "project:\(p.id)",
                 kind: .project,
-                title: p.title.isEmpty ? "Untitled project" : p.title,
+                title: p.title.isEmpty ? "New Project" : p.title,
                 detail: detail,
                 destination: .project(p.id),
                 todoId: nil,
-                text: p.title,
+                text: p.title.isEmpty ? "New Project Untitled project" : p.title,
                 notes: p.notes,
                 tags: p.tagIds.compactMap { e.tags[$0]?.title }.joined(separator: " ")
             ))
@@ -149,7 +150,7 @@ enum Find {
                 detail: home.label,
                 destination: .todo(t.id, home: home.list),
                 todoId: t.id,
-                text: t.title,
+                text: t.title.isEmpty ? "Untitled" : t.title,
                 notes: t.notes,
                 tags: t.tagIds.compactMap { e.tags[$0]?.title }.joined(separator: " ")
             ))
@@ -168,10 +169,10 @@ enum Find {
         if t.repeat != nil { return Home(list: .scheduled, label: "Repeating") }
         if Lists.isInDone(e, .todo(t), ctx) { return Home(list: .done, label: "Done") }
         if let project = Lists.projectOf(e, t) {
-            return Home(list: .backlog, label: project.title.isEmpty ? "Untitled project" : project.title)
+            return Home(list: .backlog, label: project.title.isEmpty ? "New Project" : project.title)
         }
         if let areaId = t.areaId, let area = e.areas[areaId] {
-            return Home(list: .backlog, label: area.title.isEmpty ? "Untitled area" : area.title)
+            return Home(list: .backlog, label: area.title.isEmpty ? "New Area" : area.title)
         }
         let start = Lists.effectiveStart(e, .todo(t))
         if start == .inbox { return Home(list: .inbox, label: "Inbox") }

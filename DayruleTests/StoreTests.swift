@@ -329,6 +329,34 @@ struct StoreTests {
         #expect(store.entities.todos[todo.id]?.startDate == nil)
     }
 
+    @Test func setWhenParksAProjectInNotNow() throws {
+        let store = sequentialStore()
+        let project = try store.run("New Project") { d, env in
+            try Commands.createProject(d, env, title: "Garden", areaId: nil)
+        }
+        try store.run("Not now") { d, env in
+            try Commands.setWhen(d, env, ids: [project.id], when: .later)
+        }
+        #expect(store.entities.projects[project.id]?.start == .later)
+        #expect(store.entities.projects[project.id]?.startDate == nil)
+    }
+
+    @Test func sidebarMenusCanAddAHeadingAndAnAreaProject() throws {
+        let store = sequentialStore()
+        let area = try store.run("New Area") { d, env in
+            try Commands.createArea(d, env, title: "")
+        }
+        let project = try store.run("New Project") { d, env in
+            try Commands.createProject(d, env, title: "", areaId: area.id)
+        }
+        let heading = try store.run("New Heading") { d, env in
+            try Commands.createHeading(d, env, projectId: project.id, title: "New Heading")
+        }
+        #expect(store.entities.projects[project.id]?.areaId == area.id)
+        #expect(store.entities.headings[heading.id]?.projectId == project.id)
+        #expect(store.entities.headings[heading.id]?.title == "New Heading")
+    }
+
     @Test func hydrateClearsUndoStacks() throws {
         let store = EntityStore(clock: fixedClock())
         _ = try store.run("Add") { d, env in

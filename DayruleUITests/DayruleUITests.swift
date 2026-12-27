@@ -41,6 +41,10 @@ final class DayruleUITests: XCTestCase {
             addField.waitForExistence(timeout: 30) || inbox.waitForExistence(timeout: 30),
             "empty unlocked Inbox should appear"
         )
+        // Unlocked vault focuses Add. On iPad the software keyboard covers the
+        // sidebar footer and the vision auditor then reports New List at the
+        // wrong frame. Dismiss it so the Inbox chrome is what gets audited.
+        dismissKeyboardIfNeeded(in: app)
 
         #if os(macOS)
         let window = app.windows.firstMatch.frame
@@ -204,6 +208,60 @@ final class DayruleUITests: XCTestCase {
         #endif
     }
 
+    /// Find uses the sidebar names for empty lists, and the project menu
+    /// exposes Not now / Convert to To-Do (web find-menus e2e).
+    @MainActor
+    func testFindNamesAndProjectMenusMatch() throws {
+        #if !DEBUG
+        throw XCTSkip("DAYRULE_UI_TEST_UNLOCKED is Debug-only")
+        #else
+        continueAfterFailure = false
+        let app = launchUnlockedVault()
+        let addField = app.textFields["list.addField"]
+        let inbox = app.descendants(matching: .any)["list.sidebar.inbox"]
+        XCTAssertTrue(
+            addField.waitForExistence(timeout: 30) || inbox.waitForExistence(timeout: 30),
+            "empty unlocked Inbox should appear"
+        )
+
+        createEmptyList(in: app, choice: "browse.newProject", title: "New Project", titleField: "project.title")
+        revealOrgChrome(in: app)
+        assertFindShows(in: app, query: "New Project", result: "New Project")
+
+        createEmptyList(in: app, choice: "browse.newArea", title: "New Area", titleField: "area.title")
+        revealOrgChrome(in: app)
+        assertFindShows(in: app, query: "New Area", result: "New Area")
+        assertFindShows(in: app, query: "Untitled", result: "New Project")
+        assertFindShows(in: app, query: "Untitled", result: "New Area")
+
+        let projectRow = orgRow(in: app, title: "New Project")
+        XCTAssertTrue(projectRow.waitForExistence(timeout: 8), "sidebar or Browse should list New Project")
+        openOrgMenu(for: projectRow, in: app)
+        XCTAssertTrue(
+            menuItem(in: app, title: "Not now").waitForExistence(timeout: 5),
+            "project menu should offer Not now"
+        )
+        XCTAssertTrue(menuItem(in: app, title: "Convert to To-Do").exists, "project menu should offer Convert to To-Do")
+        XCTAssertTrue(menuItem(in: app, title: "Add Heading").exists, "project menu should offer Add Heading")
+        dismissMenu(in: app)
+
+        let areaRow = orgRow(in: app, title: "New Area")
+        XCTAssertTrue(areaRow.waitForExistence(timeout: 8), "sidebar or Browse should list New Area")
+        openOrgMenu(for: areaRow, in: app)
+        XCTAssertTrue(
+            menuItem(in: app, title: "New Project").waitForExistence(timeout: 5),
+            "area menu should offer New Project"
+        )
+        dismissMenu(in: app)
+
+        openProjectActions(in: app)
+        XCTAssertTrue(
+            menuItem(in: app, title: "Not now").waitForExistence(timeout: 5),
+            "project ··· menu should offer Not now"
+        )
+        #endif
+    }
+
     /// Locked Gate with a fresh memory Keychain so a leftover stay-unlocked
     /// wrap on the simulator/Mac cannot skip sign-in.
     @MainActor
@@ -356,6 +414,192 @@ final class DayruleUITests: XCTestCase {
                 || app.buttons["Cancel"].waitForExistence(timeout: 2),
             "When sheet should present"
         )
+    }
+
+    @MainActor
+    private func createEmptyList(
+        in app: XCUIApplication,
+        choice: String,
+        title: String,
+        titleField: String
+    ) {
+        revealOrgChrome(in: app)
+        app.activate()
+        let newList = newListButton(in: app)
+        XCTAssertTrue(newList.waitForExistence(timeout: 8), "New List should appear")
+        activate(newList)
+        let option = app.buttons[choice]
+        XCTAssertTrue(option.waitForExistence(timeout: 5), "\(title) should appear")
+        activate(option)
+        let titleFieldEl = app.descendants(matching: .any)[titleField]
+        let addFieldId = titleField == "project.title" ? "project.addField" : "area.addField"
+        XCTAssertTrue(
+            titleFieldEl.waitForExistence(timeout: 8)
+                || app.textFields[addFieldId].waitForExistence(timeout: 3)
+                || orgRow(in: app, title: title).waitForExistence(timeout: 3),
+            "\(title) should appear after creating the list"
+        )
+        dismissKeyboardIfNeeded(in: app)
+    }
+
+    @MainActor
+    private func newListButton(in app: XCUIApplication) -> XCUIElement {
+        let button = app.buttons["browse.newList"]
+        if button.exists { return button }
+        return app.descendants(matching: .any)["browse.newList"]
+    }
+
+    @MainActor
+    private func activate(_ element: XCUIElement) {
+        #if os(macOS)
+        element.click()
+        #else
+        element.tap()
+        #endif
+    }
+
+    @MainActor
+    private func revealOrgChrome(in app: XCUIApplication) {
+        #if os(iOS)
+        let browse = app.buttons["phone.tab.browse"]
+        if browse.exists || app.buttons["phone.tab.inbox"].exists {
+            revealPhoneTabs(in: app)
+            app.buttons["phone.tab.browse"].tap()
+        } else if !app.buttons["browse.newList"].exists {
+            let toggle = app.buttons["ToggleSidebar"].exists
+                ? app.buttons["ToggleSidebar"]
+                : app.buttons["Toggle Sidebar"]
+            if toggle.waitForExistence(timeout: 2) {
+                toggle.tap()
+            }
+        }
+        #endif
+        dismissKeyboardIfNeeded(in: app)
+    }
+
+    @MainActor
+    private func dismissKeyboardIfNeeded(in app: XCUIApplication) {
+        #if os(iOS)
+        if app.keyboards.firstMatch.exists {
+            let hide = app.buttons["Hide keyboard"]
+            let done = app.buttons["Done"]
+            if hide.exists {
+                hide.tap()
+            } else if done.exists {
+                done.tap()
+            } else if app.textFields["list.addField"].exists {
+                app.textFields["list.addField"].typeText("\n")
+            } else {
+                app.swipeDown()
+            }
+            _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 3)
+        }
+        #endif
+    }
+
+    @MainActor
+    private func assertFindShows(in app: XCUIApplication, query: String, result: String) {
+        openFind(in: app)
+        let field = findField(in: app)
+        XCTAssertTrue(field.waitForExistence(timeout: 8), "Find field should appear")
+        activate(field)
+        field.typeText(query)
+        let hit = app.descendants(matching: .any).matching(
+            NSPredicate(
+                format: "identifier BEGINSWITH %@ AND (label CONTAINS %@ OR value CONTAINS %@)",
+                "find.row.",
+                result,
+                result
+            )
+        ).firstMatch
+        XCTAssertTrue(
+            hit.waitForExistence(timeout: 5),
+            "Find should show \(result) for \(query)"
+        )
+        let close = app.buttons["find.close"]
+        if close.waitForExistence(timeout: 2) {
+            activate(close)
+        } else {
+            activate(app.buttons["Cancel"].firstMatch)
+        }
+        XCTAssertTrue(
+            field.waitForNonExistence(timeout: 5)
+                || app.buttons["sidebar.find"].waitForExistence(timeout: 5),
+            "Find should dismiss"
+        )
+    }
+
+    @MainActor
+    private func openFind(in app: XCUIApplication) {
+        let sidebarFind = app.buttons["sidebar.find"]
+        if sidebarFind.waitForExistence(timeout: 3) {
+            activate(sidebarFind)
+            return
+        }
+        #if os(macOS)
+        app.typeKey("f", modifierFlags: .command)
+        #else
+        XCTFail("Find control should appear")
+        #endif
+    }
+
+    @MainActor
+    private func findField(in app: XCUIApplication) -> XCUIElement {
+        let named = app.textFields["find.field"]
+        if named.exists { return named }
+        let search = app.searchFields.firstMatch
+        if search.exists { return search }
+        return app.textFields["Find"]
+    }
+
+    @MainActor
+    private func orgRow(in app: XCUIApplication, title: String) -> XCUIElement {
+        let sidebar = app.descendants(matching: .any).matching(
+            NSPredicate(
+                format: "identifier BEGINSWITH %@ AND (label CONTAINS %@ OR value CONTAINS %@)",
+                "list.sidebar.",
+                title,
+                title
+            )
+        ).firstMatch
+        if sidebar.exists { return sidebar }
+        return app.staticTexts[title].firstMatch
+    }
+
+    @MainActor
+    private func openOrgMenu(for row: XCUIElement, in app: XCUIApplication) {
+        #if os(macOS)
+        row.rightClick()
+        #else
+        row.press(forDuration: 1.0)
+        #endif
+    }
+
+    @MainActor
+    private func menuItem(in app: XCUIApplication, title: String) -> XCUIElement {
+        let button = app.buttons[title].firstMatch
+        if button.exists { return button }
+        return app.menuItems[title].firstMatch
+    }
+
+    @MainActor
+    private func dismissMenu(in app: XCUIApplication) {
+        #if os(macOS)
+        app.typeKey(.escape, modifierFlags: [])
+        #else
+        app.tap()
+        #endif
+    }
+
+    @MainActor
+    private func openProjectActions(in app: XCUIApplication) {
+        let projectRow = orgRow(in: app, title: "New Project")
+        if projectRow.waitForExistence(timeout: 5) {
+            activate(projectRow)
+        }
+        let actions = app.buttons["project.actions"].firstMatch
+        XCTAssertTrue(actions.waitForExistence(timeout: 8), "Project actions should appear")
+        activate(actions)
     }
 
     /// Mac Add keeps keyboard focus; Return submits even when the plus disc tap misses.

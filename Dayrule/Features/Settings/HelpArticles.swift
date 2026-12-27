@@ -371,7 +371,7 @@ struct HelpArticleView: View {
         ], colors)
         heading("On a Mac or iPad", colors)
         para(
-            "Click a to-do to open it. Right-click (or Control-click) for the same menu as a long-press on a phone. Select from the menu or swipe to select several, then use the selection bar. Right-click a project or area in the sidebar to Complete or Move to Trash without opening it. On an iPad with a keyboard, hold ⌘ to see the same shortcuts.",
+            "Click a to-do to open it. Right-click (or Control-click) for the same menu as a long-press on a phone. Select from the menu or swipe to select several, then use the selection bar. Right-click a project in the sidebar to Add Heading, Complete, send it to Not now, Convert to To-Do, or Move to Trash without opening it. Right-click an area to add a project or Move to Trash. On an iPad with a keyboard, hold ⌘ to see the same shortcuts.",
             colors
         )
         definitionList([

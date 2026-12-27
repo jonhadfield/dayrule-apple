@@ -41,6 +41,7 @@ struct QuickFindView: View {
                 placement: .navigationBarDrawer(displayMode: .always),
                 prompt: "Find…"
             )
+            .accessibilityIdentifier("find.field")
             .searchFocused($focused)
             // The search bar's own close button ends Find, so it never takes two dismissals.
             .onChange(of: searchPresented) { wasPresented, presented in
