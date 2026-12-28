@@ -194,6 +194,13 @@ struct ProjectDetailView: View {
                     }
                     .accessibilityIdentifier("project.toggleComplete")
                     Button {
+                        parkProject(title: title)
+                    } label: {
+                        Label("Not now", systemImage: "hourglass")
+                    }
+                    .accessibilityIdentifier("project.notNow")
+                    .accessibilityInputLabels(["Not now", "Move to Not now"])
+                    Button {
                         convertToTodo(title: title)
                     } label: {
                         Label("Convert to To-Do", systemImage: "checklist")
@@ -920,6 +927,18 @@ struct ProjectDetailView: View {
         model.noteEntitiesChanged()
         if status == .completed {
             model.undoNotice("Completed \(title)")
+        }
+    }
+
+    private func parkProject(title: String) {
+        do {
+            try model.store.run("Not now") { d, env in
+                try Commands.setWhen(d, env, ids: [projectId], when: .later)
+            }
+            model.noteEntitiesChanged()
+            model.undoNotice("Moved \(title) to Not now")
+        } catch {
+            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
         }
     }
 

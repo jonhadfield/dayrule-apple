@@ -32,13 +32,26 @@ enum When {
     }
 
     static func fromLocalDate(_ s: LocalDate, calendar: Calendar = calendar) -> Date? {
-        let parts = s.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3 else { return nil }
+        // Strict `yyyy-MM-dd`, matching web `fromLocalDate` (reject overflow such as 2026-02-31).
+        guard s.count == 10 else { return nil }
+        let chars = Array(s)
+        guard chars[4] == "-", chars[7] == "-" else { return nil }
+        guard chars[0...3].allSatisfy({ $0.isASCII && $0.isNumber }),
+              chars[5...6].allSatisfy({ $0.isASCII && $0.isNumber }),
+              chars[8...9].allSatisfy({ $0.isASCII && $0.isNumber })
+        else { return nil }
+        guard let year = Int(String(chars[0...3])),
+              let month = Int(String(chars[5...6])),
+              let day = Int(String(chars[8...9]))
+        else { return nil }
         var comp = DateComponents()
-        comp.year = parts[0]
-        comp.month = parts[1]
-        comp.day = parts[2]
-        return calendar.date(from: comp)
+        comp.year = year
+        comp.month = month
+        comp.day = day
+        guard let date = calendar.date(from: comp) else { return nil }
+        let got = calendar.dateComponents([.year, .month, .day], from: date)
+        guard got.year == year, got.month == month, got.day == day else { return nil }
+        return date
     }
 
     static func addLocalDays(_ s: LocalDate, _ days: Int, calendar: Calendar = calendar) -> LocalDate {

@@ -33,7 +33,7 @@ struct FindTests {
         #expect(f.search("post parcel").compactMap(\.todoId) == [a.id])
     }
 
-    @Test func emptyContainerTitlesShowUntitledInDetail() {
+    @Test func emptyContainerTitlesShowOnScreenNamesInDetail() {
         let w = World()
         let area = w.area(title: "")
         let project = w.project(title: "")
@@ -41,9 +41,32 @@ struct FindTests {
         let inProject = w.todo(title: "Buy brushes", projectId: project.id, start: .ready)
         let f = Find.buildFinder(w.e, ctx)
         #expect(f.search("tiles").first?.todoId == inArea.id)
-        #expect(f.search("tiles").first?.detail == "Untitled area")
+        #expect(f.search("tiles").first?.detail == "New Area")
         #expect(f.search("brushes").first?.todoId == inProject.id)
-        #expect(f.search("brushes").first?.detail == "Untitled project")
+        #expect(f.search("brushes").first?.detail == "New Project")
+    }
+
+    @Test func findsUntitledProjectsAreasAndTodosByOnScreenNames() {
+        let w = World()
+        let area = w.area(title: "")
+        let project = w.project(title: "", areaId: area.id)
+        let todo = w.todo(title: "", projectId: project.id)
+        let f = Find.buildFinder(w.e, ctx)
+
+        let projectHit = f.search("New Project").first
+        #expect(projectHit?.kind == .project)
+        #expect(projectHit?.title == "New Project")
+        #expect(projectHit?.destination == .project(project.id))
+        #expect(projectHit?.detail == "Project in New Area")
+        #expect(f.search("untitled project").first?.destination == .project(project.id))
+
+        let areaHit = f.search("New Area").first
+        #expect(areaHit?.kind == .area)
+        #expect(areaHit?.title == "New Area")
+        #expect(areaHit?.destination == .area(area.id))
+        #expect(f.search("untitled area").first?.destination == .area(area.id))
+
+        #expect(f.search("untitled").contains { $0.todoId == todo.id })
     }
 
     @Test func omitsTrashedProjectsAndAreas() {

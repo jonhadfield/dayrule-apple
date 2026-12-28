@@ -109,6 +109,21 @@ Still manual on device: live VoiceOver restore + scroller %, Voice Control
 Show Names/Numbers, Full Keyboard Access / Switch Control common-task scan.
 Do not check those boxes without a dated pass below.
 
+## Evidence notes (2026-12-27)
+
+Automated re-run on this Mac (Xcode, Debug): Gate audit, unlocked Inbox
+audit, and When-sheet dismiss on macOS and on the iPhone 16 Pro Max
+simulator; Mac Escape dismiss of the When sheet. Gate and unlocked Inbox
+audits also passed on the iPad Pro 13-inch (M5) simulator. The unlocked
+Inbox audit dismisses the Add keyboard first so iPad sidebar chrome,
+including New List, is on screen. New sidebar actions (Add Heading, Not
+now, Convert to To-Do, area New Project) carry speakable labels and
+identifiers. All of those automated runs passed.
+
+This machine cannot complete a live VoiceOver, Voice Control, Full Keyboard
+Access, or Switch Control pass. Those Input rows and the device pass log
+stay pending.
+
 ### Device script (remaining)
 
 1. **VoiceOver (iPhone + Mac):** unlock → Today → open When on a row → dismiss;

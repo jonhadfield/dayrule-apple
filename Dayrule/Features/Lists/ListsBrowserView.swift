@@ -1142,6 +1142,12 @@ struct ListsBrowserView: View {
     @ViewBuilder
     private func projectContextMenu(_ project: Project) -> some View {
         Button {
+            addSidebarHeading(project)
+        } label: {
+            Label("Add Heading", systemImage: "text.badge.plus")
+        }
+        .accessibilityIdentifier("sidebar.project.addHeading")
+        Button {
             toggleSidebarProjectComplete(project)
         } label: {
             if project.status == .open {
@@ -1150,6 +1156,19 @@ struct ListsBrowserView: View {
                 Label("Reopen Project", systemImage: "arrow.uturn.backward.circle")
             }
         }
+        Button {
+            parkSidebarProject(project)
+        } label: {
+            Label("Not now", systemImage: "hourglass")
+        }
+        .accessibilityIdentifier("sidebar.project.notNow")
+        .accessibilityInputLabels(["Not now", "Move to Not now"])
+        Button {
+            convertSidebarProject(project)
+        } label: {
+            Label("Convert to To-Do", systemImage: "checklist")
+        }
+        .accessibilityIdentifier("sidebar.project.convert")
         Menu {
             Button {
                 moveSidebarProject(project, areaId: nil)
@@ -1197,10 +1216,29 @@ struct ListsBrowserView: View {
 
     @ViewBuilder
     private func areaContextMenu(_ area: Area) -> some View {
+        Button {
+            addProject(areaId: area.id)
+        } label: {
+            Label("New Project", systemImage: "bookmark")
+        }
+        .accessibilityIdentifier("sidebar.area.newProject")
         Button(role: .destructive) {
             trashSidebarArea(area)
         } label: {
             Label("Move to Trash", systemImage: "trash")
+        }
+        .accessibilityIdentifier("sidebar.area.trash")
+    }
+
+    private func addSidebarHeading(_ project: Project) {
+        do {
+            _ = try model.store.run("New Heading") { d, env in
+                try Commands.createHeading(d, env, projectId: project.id, title: "New Heading")
+            }
+            model.noteEntitiesChanged()
+            openProject(project.id)
+        } catch {
+            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
         }
     }
 
@@ -1213,6 +1251,33 @@ struct ListsBrowserView: View {
         model.noteEntitiesChanged()
         if status == .completed {
             model.undoNotice("Completed \(title)")
+        }
+    }
+
+    private func parkSidebarProject(_ project: Project) {
+        let title = projectTitle(project)
+        do {
+            try model.store.run("Not now") { d, env in
+                try Commands.setWhen(d, env, ids: [project.id], when: .later)
+            }
+            model.noteEntitiesChanged()
+            model.undoNotice("Moved \(title) to Not now")
+        } catch {
+            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
+        }
+    }
+
+    private func convertSidebarProject(_ project: Project) {
+        let title = projectTitle(project)
+        do {
+            _ = try model.store.run("Convert to To-Do") { d, env in
+                try Commands.convertProjectToTodo(d, env, projectId: project.id)
+            }
+            model.noteEntitiesChanged()
+            model.undoNotice("Converted \(title) to a to-do")
+            clearOrgNavigation(matching: .project(project.id))
+        } catch {
+            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
         }
     }
 
