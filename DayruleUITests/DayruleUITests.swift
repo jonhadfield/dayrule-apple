@@ -111,6 +111,71 @@ final class DayruleUITests: XCTestCase {
         #endif
     }
 
+    #if os(iOS) && DEBUG
+    /// Dragging off the list caused a UIKit abort in TestFlight build 46.
+    @MainActor
+    func testDraggingTodoOffListDoesNotCrash() {
+        let (app, first, second) = launchInboxWithDragRows()
+        let start = first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        // Stay over the detail column on iPad as the drag leaves the list.
+        let offList = app.coordinate(withNormalizedOffset: CGVector(
+            dx: (first.frame.midX - app.frame.minX) / app.frame.width, dy: 0.02
+        ))
+        start.press(forDuration: 1.2, thenDragTo: offList)
+
+        XCTAssertEqual(app.state, .runningForeground)
+        dismissRowMenuIfNeeded(in: app)
+        assertRowOrder(first, above: second)
+    }
+
+    /// Removing List.onMove on iOS must still allow a real drop on another row.
+    @MainActor
+    func testDraggingTodoOntoAnotherRowReordersInbox() {
+        let (app, first, second) = launchInboxWithDragRows()
+        let centre = CGVector(dx: 0.5, dy: 0.5)
+        first.coordinate(withNormalizedOffset: centre).press(
+            forDuration: 1.2, thenDragTo: second.coordinate(withNormalizedOffset: centre)
+        )
+        XCTAssertEqual(app.state, .runningForeground)
+        assertRowOrder(second, above: first)
+    }
+
+    @MainActor
+    private func launchInboxWithDragRows() -> (XCUIApplication, XCUIElement, XCUIElement) {
+        let app = launchUnlockedVault()
+        let addField = app.textFields["list.addField"]
+        XCTAssertTrue(addField.waitForExistence(timeout: 30), "empty unlocked Inbox should appear")
+
+        func add(_ title: String) -> XCUIElement {
+            Self.focusAndType(addField, title)
+            submitAdd(in: app, field: addField)
+            let row = todoRow(in: app, title: title)
+            XCTAssertTrue(row.waitForExistence(timeout: 10))
+            return row
+        }
+        let first = add("Drag crash probe A")
+        let second = add("Drag crash probe B")
+        if addField.exists { addField.typeText("\n") }
+        assertRowOrder(first, above: second)
+        return (app, first, second)
+    }
+
+    @MainActor
+    private func assertRowOrder(
+        _ upper: XCUIElement, above lower: XCUIElement,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        // Both rows can be hittable before the drop animation has moved them.
+        let deadline = Date().addingTimeInterval(5)
+        repeat {
+            if upper.exists, lower.exists, upper.isHittable, lower.isHittable,
+               upper.frame.midY < lower.frame.midY { return }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        } while Date() < deadline
+        XCTFail("Expected both Inbox rows to be visible with \(upper) above \(lower)", file: file, line: line)
+    }
+    #endif
+
     #if os(macOS)
     /// Escape dismisses a DayruleSheet (`cancelAction` / `onExitCommand`).
     /// iOS uses Cancel / swipe; CI skips UITests, so this is a local Mac check.
@@ -381,6 +446,16 @@ final class DayruleUITests: XCTestCase {
                 title
             )
         ).firstMatch
+    }
+
+    /// A cancelled drag can leave the row context menu up; dismiss it so later
+    /// existence checks are not blocked by the overlay.
+    @MainActor
+    private func dismissRowMenuIfNeeded(in app: XCUIApplication) {
+        let whenAction = app.buttons["When…"].firstMatch
+        let whenMenu = app.menuItems["When…"].firstMatch
+        guard whenAction.waitForExistence(timeout: 1) || whenMenu.exists else { return }
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
     }
 
     /// iOS long-press and Mac right-click both open the row menu that owns When….

@@ -74,9 +74,11 @@ struct ProjectDetailView: View {
                 ForEach(view.todos, id: \.id) { todo in
                     reorderableTodoRow(todo, ctx: ctx, colors: colors, peers: loosePeers)
                 }
+                #if os(macOS)
                 .onMove { source, destination in
                     moveTodos(peers: loosePeers, source: source, destination: destination)
                 }
+                #endif
 
                 ForEach(view.headings, id: \.heading.id) { group in
                     let peers = group.todos.map(\.id)
@@ -84,9 +86,11 @@ struct ProjectDetailView: View {
                         ForEach(group.todos, id: \.id) { todo in
                             reorderableTodoRow(todo, ctx: ctx, colors: colors, peers: peers)
                         }
+                        #if os(macOS)
                         .onMove { source, destination in
                             moveTodos(peers: peers, source: source, destination: destination)
                         }
+                        #endif
                         addRow(
                             headingId: group.heading.id,
                             draft: orgDrafts.headingTitleBinding(
@@ -625,9 +629,10 @@ struct ProjectDetailView: View {
             RowAction(name: "Move…") { presentMove(ids: [todo.id]) },
             RowAction(name: "Repeat…") { presentRepeat(todoId: todo.id) },
             RowAction(name: "Reminder…") { presentReminder(todoId: todo.id) },
-            RowAction(name: "Move up") { moveTodo(todo.id, dir: -1, peers: peers) },
-            RowAction(name: "Move down") { moveTodo(todo.id, dir: 1, peers: peers) },
         ]
+        actions += ListReorder.moveActions(id: todo.id, peers: { peersForTodo(todo.id) }) { before, after in
+            applyTodoReorder(id: todo.id, before: before, after: after)
+        }
         if peers.count > 1 {
             actions += [
                 RowAction(name: "Send to top") { sendTodo(todo.id, to: .top, peers: peers) },
@@ -778,19 +783,7 @@ struct ProjectDetailView: View {
         applyTodoReorder(id: id, before: neighbours.before, after: neighbours.after)
     }
 
-    private func moveTodo(_ id: ID, dir: Int, peers: [ID]) {
-        guard let i = peers.firstIndex(of: id) else { return }
-        let destination = i + dir + (dir > 0 ? 1 : 0)
-        guard destination >= 0, destination <= peers.count,
-              let neighbours = ListReorder.neighbours(
-                  peers: peers,
-                  source: IndexSet(integer: i),
-                  destination: destination
-              )
-        else { return }
-        applyTodoReorder(id: neighbours.id, before: neighbours.before, after: neighbours.after)
-    }
-
+    #if os(macOS)
     private func moveTodos(peers: [ID], source: IndexSet, destination: Int) {
         guard let neighbours = ListReorder.neighbours(
             peers: peers,
@@ -799,6 +792,7 @@ struct ProjectDetailView: View {
         ) else { return }
         applyTodoReorder(id: neighbours.id, before: neighbours.before, after: neighbours.after)
     }
+    #endif
 
     @discardableResult
     private func dropTodo(dragging: ID, onto: ID, peers: [ID]) -> Bool {

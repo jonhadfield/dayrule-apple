@@ -30,6 +30,28 @@ enum ListReorder {
         )
     }
 
+    /// Equatable rows can retain their actions across reorders. Resolve the
+    /// current list or heading when VoiceOver invokes the action.
+    @MainActor
+    static func moveActions(
+        id: ID,
+        peers: @escaping () -> [ID],
+        apply: @escaping (_ before: ID?, _ after: ID?) -> Void
+    ) -> [RowAction] {
+        func move(by offset: Int) {
+            let current = peers()
+            guard let index = current.firstIndex(of: id),
+                  current.indices.contains(index + offset),
+                  let next = neighbours(peers: current, dragging: id, onto: current[index + offset])
+            else { return }
+            apply(next.before, next.after)
+        }
+        return [
+            RowAction(name: "Move up") { move(by: -1) },
+            RowAction(name: "Move down") { move(by: 1) },
+        ]
+    }
+
     /// Neighbours after a SwiftUI `onMove` of one index in `peers`.
     static func neighbours(
         peers: [ID],

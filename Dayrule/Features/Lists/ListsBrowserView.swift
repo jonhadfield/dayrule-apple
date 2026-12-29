@@ -1558,16 +1558,20 @@ struct ListsBrowserView: View {
                         CalendarEventRow(event: event)
                     }
                     let peers = listRows.filter(\.isTodo).map(\.id)
+                    #if os(macOS)
                     let onMoveOK = listRows.allSatisfy(\.isTodo)
                         && ListReorder.allowsDrag(in: list)
                         && !selecting
+                    #endif
                     ForEach(listRows, id: \.id) { row in
                         reorderableListRow(row, list: list, colors: colors, peers: peers)
                     }
+                    #if os(macOS)
                     .onMove { source, destination in
                         moveTodos(peers: peers, source: source, destination: destination, list: list)
                     }
                     .moveDisabled(!onMoveOK)
+                    #endif
                 }
             }
         }
@@ -1980,6 +1984,7 @@ struct ListsBrowserView: View {
                 ForEach(group.rows, id: \.id) { row in
                     reorderableListRow(row, list: .backlog, colors: colors, peers: group.peers)
                 }
+                #if os(macOS)
                 .onMove { source, destination in
                     moveTodos(
                         peers: group.peers,
@@ -1989,6 +1994,7 @@ struct ListsBrowserView: View {
                     )
                 }
                 .moveDisabled(selecting)
+                #endif
             }
             if !parked.isEmpty {
                 let parkedPeers = parked.filter(\.isTodo).map(\.id)
@@ -1996,6 +2002,7 @@ struct ListsBrowserView: View {
                     ForEach(parked, id: \.id) { row in
                         reorderableListRow(row, list: .notNow, colors: colors, peers: parkedPeers)
                     }
+                    #if os(macOS)
                     .onMove { source, destination in
                         moveTodos(
                             peers: parkedPeers,
@@ -2005,6 +2012,7 @@ struct ListsBrowserView: View {
                         )
                     }
                     .moveDisabled(selecting)
+                    #endif
                 } header: {
                     DayruleSectionHeader(title: "Not now", tone: .later, style: .caps)
                 }
@@ -2059,9 +2067,11 @@ struct ListsBrowserView: View {
                 RowAction(name: "Move…") { presentMove(ids: [row.id]) },
                 RowAction(name: "Repeat…") { presentRepeat(todoId: row.id) },
                 RowAction(name: "Reminder…") { presentReminder(todoId: row.id) },
-                RowAction(name: "Move up") { moveTodo(row.id, dir: -1, in: list) },
-                RowAction(name: "Move down") { moveTodo(row.id, dir: 1, in: list) },
             ]
+            actions += ListReorder.moveActions(id: row.id, peers: { reorderPeers(for: row.id, in: list) }) {
+                before, after in
+                applyTodoReorder(id: row.id, before: before, after: after, list: list)
+            }
             if canSendTodo(row, in: list) {
                 actions += [
                     RowAction(name: "Send to top") { sendTodo(row.id, to: .top, in: list) },
@@ -2087,7 +2097,9 @@ struct ListsBrowserView: View {
         }
     }
 
-    /// Drag / drop / onMove reorder for to-do rows (PLAN §6.5; web long-press then drag).
+    /// Drag / drop reorder for to-do rows (PLAN §6.5; web long-press then drag).
+    /// iOS uses `draggable` + `dropDestination` only: List `onMove` plus row
+    /// drag aborts in UIKit (`beginReorderingForItemAtIndexPath:cell:`).
     @ViewBuilder
     private func reorderableListRow(
         _ row: Row,
@@ -2712,27 +2724,7 @@ struct ListsBrowserView: View {
         )
     }
 
-    /// Keyboard / VoiceOver reorder (web `useGlobalKeys` Move).
-    private func moveTodo(_ id: ID, dir: Int, in list: ListName) {
-        let visible = reorderPeers(for: id, in: list)
-        guard let i = visible.firstIndex(of: id) else { return }
-        // SwiftUI onMove `destination` is the pre-move insertion index.
-        let destination = i + dir + (dir > 0 ? 1 : 0)
-        guard destination >= 0, destination <= visible.count,
-              let neighbours = ListReorder.neighbours(
-                  peers: visible,
-                  source: IndexSet(integer: i),
-                  destination: destination
-              )
-        else { return }
-        applyTodoReorder(
-            id: neighbours.id,
-            before: neighbours.before,
-            after: neighbours.after,
-            list: list
-        )
-    }
-
+    #if os(macOS)
     private func moveTodos(peers: [ID], source: IndexSet, destination: Int, list: ListName) {
         guard !selecting, ListReorder.allowsDrag(in: list),
               let neighbours = ListReorder.neighbours(
@@ -2748,6 +2740,7 @@ struct ListsBrowserView: View {
             list: list
         )
     }
+    #endif
 
     @discardableResult
     private func dropTodo(dragging: ID, onto: ID, peers: [ID], list: ListName) -> Bool {
