@@ -322,6 +322,11 @@ struct DesignSystemTests {
         )
         #expect(later.primary == "16")
         #expect(later.secondary == "Friday")
+        #expect(
+            DayruleDateFormat.dayMonth(
+                "2026-10-14", locale: Self.locale, calendar: Self.calendar
+            ) == "14 Oct"
+        )
     }
 
     @Test("past-date chips use day granularity with overdue vs late")

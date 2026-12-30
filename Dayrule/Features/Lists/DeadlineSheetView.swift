@@ -98,10 +98,16 @@ struct DeadlineSheetView: View {
     }
 
     private func apply(_ deadline: LocalDate?) {
+        let before = model.entities
         model.store.run("Deadline") { d, env in
             Commands.setDeadline(d, env, ids: ids, deadline: deadline)
         }
+        guard model.entities != before else {
+            dismiss()
+            return
+        }
         model.noteEntitiesChanged()
+        model.feedbackSelection(source: "deadline")
         dismiss()
     }
 
@@ -109,7 +115,10 @@ struct DeadlineSheetView: View {
         let text = trimmedText
         guard !text.isEmpty else { return }
         guard let result = When.parseWhen(text, today: Date()) else {
-            parseError = "Couldn’t understand that date."
+            let message = "Couldn’t understand that date."
+            parseError = message
+            AccessibilityNotification.Announcement(message).post()
+            model.feedbackFailed(message, source: "deadline")
             return
         }
         switch result {
@@ -118,7 +127,10 @@ struct DeadlineSheetView: View {
         case .date(let d):
             apply(d)
         case .later:
-            parseError = "Use a calendar date for a deadline."
+            let message = "Use a calendar date for a deadline."
+            parseError = message
+            AccessibilityNotification.Announcement(message).post()
+            model.feedbackFailed(message, source: "deadline")
         }
     }
 }

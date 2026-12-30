@@ -121,7 +121,7 @@ struct HeadingSheetView: View {
             dismiss()
             onOpenProject?(project.id)
         } catch {
-            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
+            model.postUserError(error.localizedDescription)
         }
     }
 

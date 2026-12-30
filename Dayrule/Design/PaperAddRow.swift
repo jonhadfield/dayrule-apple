@@ -61,8 +61,6 @@ struct PaperAddRow: View {
                         .foregroundStyle(colors.bg)
                         .frame(width: disc, height: disc)
                         .background(colors.accent, in: Circle())
-                        .opacity(canAdd ? 1 : 0.55)
-                        .animation(Motion.quick, value: canAdd)
                         .frame(width: slot, height: slot)
                         .frame(width: Tokens.minHit, height: Tokens.minHit)
                         .contentShape(Rectangle())

@@ -14,7 +14,7 @@ struct WhenSheetView: View {
     @State private var pickDate = Date()
     @State private var showDatePicker = false
     @State private var parseError: String?
-    @State private var detent: PresentationDetent = .medium
+    @State private var detent: PresentationDetent = .large
 
     var body: some View {
         let colors = DayruleColors.resolve(colorScheme: colorScheme, contrast: colorSchemeContrast, reduceTransparency: reduceTransparency)
@@ -48,6 +48,8 @@ struct WhenSheetView: View {
                         .labelsHidden()
                         .dayruleSheetRow(colors: colors)
                     }
+                }
+                Section {
                     whenRow("Backlog", selected: selected == .backlog) { apply(.ready) }
                     whenRow("Not now", selected: selected == .notNow) { apply(.later) }
                     whenRow("Inbox", selected: selected == .inbox) { apply(.inbox) }
@@ -84,10 +86,14 @@ struct WhenSheetView: View {
             .accessibilityIdentifier("sheet.when")
             .dayruleAnimation(Motion.quick, value: parseError)
             .onChange(of: freeText) { parseError = nil }
+            .contentMargins(.bottom, Tokens.Space.l, for: .scrollContent)
         }
         .onChange(of: showDatePicker) { _, open in
             // The calendar opens at full height.
             if open { detent = .large }
+        }
+        .onChange(of: freeText) { _, _ in
+            detent = .large
         }
     }
 
@@ -173,17 +179,23 @@ struct WhenSheetView: View {
     }
 
     private func apply(_ when: Commands.When) {
+        let before = model.entities
         do {
             try model.store.run("When") { d, env in
                 try Commands.setWhen(d, env, ids: ids, when: when)
             }
+            guard model.entities != before else {
+                dismiss()
+                return
+            }
             model.noteEntitiesChanged()
-            model.bumpHaptic(\.chip)
+            model.feedbackSelection(source: "when")
             model.undoNotice(undoMessage(for: when))
             dismiss()
         } catch {
             parseError = error.localizedDescription
-            model.bumpHaptic(\.error)
+            AccessibilityNotification.Announcement(error.localizedDescription).post()
+            model.feedbackFailed(error.localizedDescription, source: "when")
         }
     }
 
@@ -206,7 +218,10 @@ struct WhenSheetView: View {
         let text = trimmedText
         guard !text.isEmpty else { return }
         guard let result = When.parseWhen(text, today: Date()) else {
-            parseError = "Couldn’t understand that date."
+            let message = "Couldn’t understand that date."
+            parseError = message
+            AccessibilityNotification.Announcement(message).post()
+            model.feedbackFailed(message, source: "when")
             return
         }
         apply(Commands.When(result))

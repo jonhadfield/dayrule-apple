@@ -178,10 +178,16 @@ struct SettingsView: View {
             }
             .accessibilityElement(children: .contain)
             #endif
-            Toggle(isOn: $soundsEnabled) {
-                Text("Sounds").foregroundStyle(colors.text)
+            VStack(alignment: .leading, spacing: Tokens.Space.s) {
+                Toggle(isOn: $soundsEnabled) {
+                    Text("In-app sounds").foregroundStyle(colors.text)
+                }
+                .accessibilityIdentifier("settings.sounds")
+                Text("Plays when you complete a to-do or clear Today or Inbox. Reminder sounds follow your notification settings.")
+                    .font(DayruleType.helper)
+                    .foregroundStyle(colors.textSecondary)
             }
-            .accessibilityIdentifier("settings.sounds")
+            .accessibilityElement(children: .contain)
             #if os(iOS)
             Toggle(isOn: $hapticsEnabled) {
                 Text("Haptics").foregroundStyle(colors.text)

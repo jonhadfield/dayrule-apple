@@ -16,6 +16,8 @@ struct PinnedPaperAddBar: View {
     var buttonIdentifier: String = "list.addButton"
     /// `when` is set when a chip was chosen (or tapped with a title).
     var onSubmit: (_ title: String, _ when: AddWhenChoice?) -> Void
+    /// Fired when a chip choice changes without submitting Add.
+    var onWhenChipChange: (() -> Void)? = nil
 
     @FocusState private var focused: Bool
     @State private var pendingWhen: AddWhenChoice?
@@ -78,7 +80,11 @@ struct PinnedPaperAddBar: View {
             submit(when: choice)
             return
         }
-        pendingWhen = pendingWhen == choice ? nil : choice
+        let next = pendingWhen == choice ? nil : choice
+        if next != pendingWhen {
+            onWhenChipChange?()
+        }
+        pendingWhen = next
         focused = true
     }
 

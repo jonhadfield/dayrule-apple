@@ -85,6 +85,16 @@ enum DayruleDateFormat {
         return (primary, secondary)
     }
 
+    /// "24 Dec" — calendar date beside a relative Scheduled heading.
+    static func dayMonth(
+        _ d: LocalDate,
+        locale: Locale = .current,
+        calendar: Calendar = When.calendar
+    ) -> String {
+        guard let date = When.fromLocalDate(d, calendar: calendar) else { return d }
+        return date.formatted(style(locale, calendar).day().month(.abbreviated))
+    }
+
     /// Clock from a local `YYYY-MM-DDTHH:mm` reminder (Scheduled “has a time” chip).
     static func clock(
         _ reminderAt: String,

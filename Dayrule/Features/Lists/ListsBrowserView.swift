@@ -452,6 +452,7 @@ struct ListsBrowserView: View {
     private func applyWhenToSelection(_ when: SelectionWhen) {
         let ids = Array(selectedIds)
         guard !ids.isEmpty else { return }
+        let before = model.entities
         do {
             try model.store.run("When") { d, env in
                 let cmd: Commands.When = {
@@ -464,8 +465,12 @@ struct ListsBrowserView: View {
                 }()
                 try Commands.setWhen(d, env, ids: ids, when: cmd)
             }
+            guard model.entities != before else {
+                exitSelecting()
+                return
+            }
             model.noteEntitiesChanged()
-            model.bumpHaptic(\.chip)
+            model.feedbackSelection(source: "when")
             let label: String = {
                 switch when {
                 case .today:
@@ -481,7 +486,7 @@ struct ListsBrowserView: View {
             model.undoNotice(label)
             exitSelecting()
         } catch {
-            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
+            model.postUserError(error.localizedDescription)
         }
     }
 
@@ -566,7 +571,6 @@ struct ListsBrowserView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             withAnimation(Motion.system(Motion.standard)) { keyboardVisible = false }
         }
-        .sensoryFeedback(.selection, trigger: phoneTab)
         #endif
     }
 
@@ -594,7 +598,11 @@ struct ListsBrowserView: View {
             ForEach(PhoneTab.allCases, id: \.self) { tab in
                 let selected = phoneTab == tab
                 Button {
+                    let changed = tab != phoneTab
                     selectTab(tab)
+                    if changed {
+                        model.feedbackTabChange()
+                    }
                 } label: {
                     VStack(spacing: Tokens.Space.xs) {
                         if !dynamicTypeSize.isAccessibilitySize {
@@ -874,8 +882,8 @@ struct ListsBrowserView: View {
             }
             .listStyle(.plain)
             .dayrulePaperList(macScrollFill: colors.bg)
-            // Browse links stay a touch taller than to-do rows.
-            .environment(\.defaultMinListRowHeight, Tokens.rowHeightPhone + Tokens.Space.xs)
+            // Phone Browse links use the 44-point hit target.
+            .environment(\.defaultMinListRowHeight, Tokens.minHit)
             .scrollContentBackground(.hidden)
             .background(colors.bg)
             .modifier(SyncNeedsUpdateAnimationModifier(model: model))
@@ -887,10 +895,19 @@ struct ListsBrowserView: View {
     /// Mac / iPad sidebar list + New List footer.
     @ViewBuilder
     private func sidebarColumnBody(colors: DayruleColors) -> some View {
-        List(selection: $selection) {
+        // Selection is drawn by the row itself. The List binding is nil while
+        // an area or project owns the highlight, and writes are ignored until
+        // a list row is chosen, so opening a project cannot restore the
+        // previous list and mark two rows. Keyboard arrows still move the
+        // List selection while a list is open.
+        List(selection: sidebarListSelection) {
             sidebarRows(colors: colors)
         }
         .accessibilityLabel("Sidebar")
+        .modifier(SidebarKeyboardMoveModifier(
+            enabled: !orgPath.isEmpty,
+            move: moveSidebarSelection
+        ))
         .listStyle(.sidebar)
         // No macScrollFill — keep the system sidebar’s muted taupe overlay knobs.
         .dayrulePaperList()
@@ -971,7 +988,7 @@ struct ListsBrowserView: View {
                         DayruleCountBadge(count: count, style: .ring)
                     }
                 }
-                .frame(minHeight: Tokens.rowHeightDesktop + Tokens.Space.xs)
+                .frame(minHeight: Tokens.minHit)
             }
             .accessibilityIdentifier("list.sidebar.\(name.rawValue)")
             .listRowBackground(colors.bg)
@@ -1040,17 +1057,105 @@ struct ListsBrowserView: View {
                 .foregroundStyle(colors.text)
             Spacer(minLength: 0)
         }
-        .frame(minHeight: Tokens.rowHeightDesktop + Tokens.Space.xs)
+        .frame(minHeight: Tokens.minHit)
+    }
+
+    /// Nil while an area or project is open, so List selection cannot keep a
+    /// second list row marked. Writes are ignored until a list is chosen.
+    private var sidebarListSelection: Binding<ListName?> {
+        Binding(
+            get: {
+                if case .list(let name) = displayedSidebarSelection { return name }
+                return nil
+            },
+            set: { newValue in
+                guard orgPath.isEmpty, let newValue else { return }
+                selection = newValue
+            }
+        )
+    }
+
+    private var sidebarKeyboardDestinations: [SidebarDisplayedSelection] {
+        let tree = cachedBrowseTree
+        return SidebarDisplayedSelection.destinations(
+            lists: ListName.allCases.filter { $0 != .notNow },
+            looseProjectIDs: tree.looseProjects.map(\.id),
+            areaGroups: tree.areaGroups.map { group in
+                (areaID: group.area.id, projectIDs: group.projects.map(\.id))
+            }
+        )
+    }
+
+    private func moveSidebarSelection(by delta: Int) {
+        guard let next = displayedSidebarSelection.moved(
+            by: delta,
+            in: sidebarKeyboardDestinations,
+            fallbackList: selection ?? .inbox
+        ) else { return }
+        switch next {
+        case .list(let name):
+            chooseSidebarList(name)
+        case .area(let id):
+            chooseSidebarArea(id)
+        case .project(let id):
+            chooseSidebarProject(id)
+        case .unmarked:
+            break
+        }
+    }
+
+    private func chooseSidebarList(_ name: ListName) {
+        selection = name
+        orgPath = []
+        claimSidebarKeyboardFocus()
+    }
+
+    private func chooseSidebarArea(_ id: ID) {
+        orgPath = [.area(id)]
+        claimSidebarKeyboardFocus()
+    }
+
+    private func chooseSidebarProject(_ id: ID) {
+        orgPath = [.project(id)]
+        claimSidebarKeyboardFocus()
+    }
+
+    private func claimSidebarKeyboardFocus() {
+        #if os(macOS)
+        MacSidebarFocus.claim()
+        #endif
+    }
+
+    private var displayedSidebarSelection: SidebarDisplayedSelection {
+        let tree = cachedBrowseTree
+        let areaIDs = Set(tree.areaGroups.map(\.area.id))
+        let projectIDs = Set(
+            tree.looseProjects.map(\.id) + tree.areaGroups.flatMap { $0.projects.map(\.id) }
+        )
+        let path: [SidebarOrgDestination] = orgPath.map { route in
+            switch route {
+            case .area(let id): .area(id)
+            case .project(let id): .project(id)
+            }
+        }
+        return SidebarDisplayedSelection.resolve(
+            selectedList: selection,
+            orgPath: path,
+            visibleAreaIDs: areaIDs,
+            visibleProjectIDs: projectIDs
+        )
     }
 
     @ViewBuilder
     private func sidebarRows(colors: DayruleColors) -> some View {
         let names = ListName.allCases.filter { $0 != .notNow }
+        let displayed = displayedSidebarSelection
         ForEach(names, id: \.self) { name in
+            let selected = displayed == .list(name)
             HStack(spacing: 0) {
                 // 3pt terracotta bar marks the selection on iPad and Mac (PLAN §6.5 / §6.6).
                 RoundedRectangle(cornerRadius: 1.5)
-                    .fill(selection == name ? colors.accent : .clear)
+                    .fill(selected ? colors.accent : .clear)
                     .frame(width: 3)
                     .padding(.trailing, 8)
                 Label {
@@ -1070,9 +1175,15 @@ struct ListsBrowserView: View {
                     )
                 }
             }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                chooseSidebarList(name)
+            }
             .accessibilityIdentifier("list.sidebar.\(name.rawValue)")
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityAddTraits(.isButton)
             .tag(Optional(name))
-            .listRowBackground(selection == name ? colors.selectedRow : Color.clear)
+            .listRowBackground(selected ? colors.selectedRow : Color.clear)
             .modifier(sidebarDropModifier(SidebarDrop.action(for: name, today: ctx.today)))
         }
         let tree = cachedBrowseTree
@@ -1090,11 +1201,11 @@ struct ListsBrowserView: View {
                 sidebarOrgRow(
                     title: areaTitle(group.area),
                     systemImage: "shippingbox",
-                    selected: isSelected(.area(group.area.id)),
+                    selected: displayed == .area(group.area.id),
                     identifier: "list.sidebar.area.\(group.area.id)",
                     colors: colors
                 ) {
-                    orgPath = [.area(group.area.id)]
+                    chooseSidebarArea(group.area.id)
                 }
                 .contextMenu { areaContextMenu(group.area) }
                 .modifier(sidebarDropModifier(SidebarDrop.action(areaId: group.area.id)))
@@ -1109,11 +1220,11 @@ struct ListsBrowserView: View {
         sidebarOrgRow(
             title: projectTitle(project),
             systemImage: "bookmark",
-            selected: isSelected(.project(project.id)),
+            selected: displayedSidebarSelection == .project(project.id),
             identifier: "list.sidebar.project.\(project.id)",
             colors: colors
         ) {
-            orgPath = [.project(project.id)]
+            chooseSidebarProject(project.id)
         }
         .contextMenu { projectContextMenu(project) }
         .modifier(sidebarDropModifier(SidebarDrop.action(projectId: project.id)))
@@ -1128,14 +1239,28 @@ struct ListsBrowserView: View {
     private func applySidebarDrop(ids: [ID], action: SidebarDropAction) {
         let todoIds = ids.filter { model.entities.todos[$0] != nil }
         guard !todoIds.isEmpty else { return }
+        let before = model.entities
+        let openBefore = model.openWorkCount(in: activeList)
+        let completing = todoIds.filter { model.isOpenItem($0) }
         do {
             try model.store.run("Drop") { d, env in
                 try SidebarDrop.perform(action, draft: d, env: env, ids: todoIds)
             }
+            guard model.entities != before else { return }
             model.noteEntitiesChanged()
+            switch action {
+            case .complete:
+                if !completing.isEmpty {
+                    model.feedbackCompleted(list: activeList, openBefore: openBefore, source: "dropComplete")
+                }
+            case .trash:
+                model.feedbackTrash()
+            case .move, .when:
+                model.feedbackSelection(source: "drop")
+            }
             exitSelecting()
         } catch {
-            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
+            model.postUserError(error.localizedDescription)
         }
     }
 
@@ -1197,11 +1322,14 @@ struct ListsBrowserView: View {
 
     private func moveSidebarProject(_ project: Project, areaId: ID?) {
         let title = projectTitle(project)
+        let before = model.entities
         do {
             try model.store.run("Move Project") { d, env in
                 try Commands.moveProject(d, env, id: project.id, areaId: areaId)
             }
+            guard model.entities != before else { return }
             model.noteEntitiesChanged()
+            model.feedbackSelection(source: "move")
             if let areaId, let areaTitle = model.entities.areas[areaId]?.title, !areaTitle.isEmpty {
                 model.undoNotice("Moved \(title) to \(areaTitle)")
             } else if areaId != nil {
@@ -1210,7 +1338,7 @@ struct ListsBrowserView: View {
                 model.undoNotice("Moved \(title) out of area")
             }
         } catch {
-            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
+            model.postUserError(error.localizedDescription)
         }
     }
 
@@ -1245,12 +1373,18 @@ struct ListsBrowserView: View {
     private func toggleSidebarProjectComplete(_ project: Project) {
         let title = projectTitle(project)
         let status: Status = project.status == .open ? .completed : .open
+        let openBefore = model.openWorkCount(in: activeList)
+        let before = model.entities
         model.store.run(status == .completed ? "Complete Project" : "Reopen Project") { d, env in
             Commands.setStatus(d, env, ids: [project.id], status: status)
         }
+        guard model.entities != before else { return }
         model.noteEntitiesChanged()
         if status == .completed {
+            model.feedbackCompleted(list: activeList, openBefore: openBefore, source: "completeProject")
             model.undoNotice("Completed \(title)")
+        } else {
+            model.feedbackReopen()
         }
     }
 
@@ -1283,9 +1417,11 @@ struct ListsBrowserView: View {
 
     private func trashSidebarProject(_ project: Project) {
         let title = projectTitle(project)
+        let before = model.entities
         model.store.run("Trash Project") { d, env in
             Commands.trashItems(d, env, ids: [project.id])
         }
+        guard model.entities != before else { return }
         model.noteEntitiesChanged()
         model.feedbackTrash()
         model.undoNotice("Moved \(title) to Trash")
@@ -1294,9 +1430,11 @@ struct ListsBrowserView: View {
 
     private func trashSidebarArea(_ area: Area) {
         let title = areaTitle(area)
+        let before = model.entities
         model.store.run("Trash Area") { d, env in
             Commands.trashItems(d, env, ids: [area.id])
         }
+        guard model.entities != before else { return }
         model.noteEntitiesChanged()
         model.feedbackTrash()
         model.undoNotice("Moved \(title) to Trash")
@@ -1345,11 +1483,8 @@ struct ListsBrowserView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(identifier)
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .listRowBackground(selected ? colors.selectedRow : Color.clear)
-    }
-
-    private func isSelected(_ route: OrgRoute) -> Bool {
-        orgPath.last == route
     }
 
     private func projectTitle(_ project: Project) -> String {
@@ -1386,7 +1521,7 @@ struct ListsBrowserView: View {
                         .foregroundStyle(colors.textSecondary)
                     Spacer(minLength: 0)
                 }
-                .frame(minHeight: Tokens.rowHeightDesktop + Tokens.Space.xs)
+                .frame(minHeight: Tokens.minHit)
             case .sidebarFooter:
                 NewListFooterLabel(colors: colors)
             }
@@ -1530,7 +1665,8 @@ struct ListsBrowserView: View {
             colors: colors,
             focusNonce: addFocusNonce,
             seedWhen: addFocusWhen,
-            keepFocusAfterSubmit: list != .scheduled
+            keepFocusAfterSubmit: list != .scheduled,
+            onWhenChipChange: { model.feedbackSelection(source: "addChip") }
         ) { title, when in
             addTodo(to: list, title: title, when: when)
         }
@@ -1558,15 +1694,30 @@ struct ListsBrowserView: View {
                         CalendarEventRow(event: event)
                     }
                     let peers = listRows.filter(\.isTodo).map(\.id)
-                    #if os(macOS)
                     let onMoveOK = listRows.allSatisfy(\.isTodo)
                         && ListReorder.allowsDrag(in: list)
                         && !selecting
-                    #endif
+                    #if os(iOS)
+                    if #available(iOS 27.0, *) {
+                        ForEach(listRows, id: \.id) { row in
+                            reorderableListRow(row, list: list, colors: colors, peers: peers)
+                        }
+                        .reorderable()
+                    } else {
+                        // iOS 18–26: List dropDestination does not fire, and
+                        // pairing onMove with row draggable aborts in UIKit.
+                        ForEach(listRows, id: \.id) { row in
+                            reorderableListRow(row, list: list, colors: colors, peers: peers)
+                        }
+                        .onMove { source, destination in
+                            moveTodos(peers: peers, source: source, destination: destination, list: list)
+                        }
+                        .moveDisabled(!onMoveOK)
+                    }
+                    #else
                     ForEach(listRows, id: \.id) { row in
                         reorderableListRow(row, list: list, colors: colors, peers: peers)
                     }
-                    #if os(macOS)
                     .onMove { source, destination in
                         moveTodos(peers: peers, source: source, destination: destination, list: list)
                     }
@@ -1577,6 +1728,29 @@ struct ListsBrowserView: View {
         }
         .listStyle(.plain)
         .accessibilityLabel(list.title)
+        #if os(iOS)
+        .modifier(IOSListReorderAvailability(
+            enabled: !selecting && ListReorder.allowsDrag(in: list),
+            grouped: list == .backlog
+        ) { sources, collection, before, atEnd in
+            if list == .backlog {
+                applyGroupedListReorder(
+                    sources: sources,
+                    collection: collection,
+                    before: before,
+                    atEnd: atEnd
+                )
+            } else {
+                applyListReorder(
+                    sources: sources,
+                    before: before,
+                    atEnd: atEnd,
+                    peers: rows(for: list).filter(\.isTodo).map(\.id),
+                    list: list
+                )
+            }
+        })
+        #endif
         // Sidebar-tinted knobs (not page `bg`) so the detail rail matches the
         // left column’s light-brown overlay instead of cool system grey.
         .dayrulePaperList(macScrollFill: colors.sidebar)
@@ -1804,6 +1978,11 @@ struct ListsBrowserView: View {
     private func scheduledDayHeader(_ date: LocalDate, itemCount: Int, colors: DayruleColors) -> some View {
         let header = DayruleDateFormat.dayHeader(date, today: ctx.today)
         let countLabel = itemCount == 1 ? "1 item" : "\(itemCount) items"
+        let tomorrow = header.secondary == "Tomorrow"
+        let leading = tomorrow ? "Tomorrow" : header.primary
+        let trailing = tomorrow
+            ? DayruleDateFormat.dayMonth(date)
+            : header.secondary
         return HStack(alignment: .firstTextBaseline, spacing: Tokens.Space.s) {
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 // Mac plain List ignores `listRowInsets` / padding / `Color.clear`
@@ -1813,14 +1992,14 @@ struct ListsBrowserView: View {
                     .font(.system(size: 17, weight: .bold))
                     .frame(width: Tokens.macScheduledDayLeading, alignment: .leading)
                     .accessibilityHidden(true)
-                Text(header.primary)
+                Text(leading)
                     .font(.system(size: 17, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(colors.accent)
                     .accessibilityAddTraits(.isHeader)
             }
-            if let secondary = header.secondary {
-                Text(secondary)
+            if let trailing {
+                Text(tomorrow ? "· \(trailing)" : trailing)
                     .dayruleMeta()
                     .foregroundStyle(colors.textSecondary)
             }
@@ -1832,6 +2011,7 @@ struct ListsBrowserView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, isCompact ? Tokens.iosCompactListSystemLeading : 0)
+        .padding(.trailing, Tokens.rowInset)
         .padding(.top, Tokens.Space.m)
         .padding(.bottom, Tokens.Space.s)
         .listRowInsets(EdgeInsets())
@@ -1845,7 +2025,9 @@ struct ListsBrowserView: View {
         )
         .accessibilityElement(children: .combine)
         .accessibilityLabel({
-            let day = header.secondary.map { "\(header.primary) \($0)" } ?? header.primary
+            let day = tomorrow
+                ? "Tomorrow, \(DayruleDateFormat.dayMonth(date))"
+                : (header.secondary.map { "\(header.primary) \($0)" } ?? header.primary)
             return "\(day), \(countLabel)"
         }())
     }
@@ -1981,10 +2163,30 @@ struct ListsBrowserView: View {
         } else {
             // Each Backlog container is its own sortable group, matching web ItemList.
             ForEach(backlogGroupSections(), id: \.id) { group in
+                #if os(iOS)
+                if #available(iOS 27.0, *) {
+                    ForEach(group.rows, id: \.id) { row in
+                        reorderableListRow(row, list: .backlog, colors: colors, peers: group.peers)
+                    }
+                    .reorderable(collectionID: group.id)
+                } else {
+                    ForEach(group.rows, id: \.id) { row in
+                        reorderableListRow(row, list: .backlog, colors: colors, peers: group.peers)
+                    }
+                    .onMove { source, destination in
+                        moveTodos(
+                            peers: group.peers,
+                            source: source,
+                            destination: destination,
+                            list: .backlog
+                        )
+                    }
+                    .moveDisabled(selecting)
+                }
+                #else
                 ForEach(group.rows, id: \.id) { row in
                     reorderableListRow(row, list: .backlog, colors: colors, peers: group.peers)
                 }
-                #if os(macOS)
                 .onMove { source, destination in
                     moveTodos(
                         peers: group.peers,
@@ -1999,10 +2201,30 @@ struct ListsBrowserView: View {
             if !parked.isEmpty {
                 let parkedPeers = parked.filter(\.isTodo).map(\.id)
                 Section {
+                    #if os(iOS)
+                    if #available(iOS 27.0, *) {
+                        ForEach(parked, id: \.id) { row in
+                            reorderableListRow(row, list: .notNow, colors: colors, peers: parkedPeers)
+                        }
+                        .reorderable(collectionID: Self.notNowReorderCollection)
+                    } else {
+                        ForEach(parked, id: \.id) { row in
+                            reorderableListRow(row, list: .notNow, colors: colors, peers: parkedPeers)
+                        }
+                        .onMove { source, destination in
+                            moveTodos(
+                                peers: parkedPeers,
+                                source: source,
+                                destination: destination,
+                                list: .notNow
+                            )
+                        }
+                        .moveDisabled(selecting)
+                    }
+                    #else
                     ForEach(parked, id: \.id) { row in
                         reorderableListRow(row, list: .notNow, colors: colors, peers: parkedPeers)
                     }
-                    #if os(macOS)
                     .onMove { source, destination in
                         moveTodos(
                             peers: parkedPeers,
@@ -2070,7 +2292,7 @@ struct ListsBrowserView: View {
             ]
             actions += ListReorder.moveActions(id: row.id, peers: { reorderPeers(for: row.id, in: list) }) {
                 before, after in
-                applyTodoReorder(id: row.id, before: before, after: after, list: list)
+                applyTodoReorder(id: row.id, before: before, after: after, list: list, acknowledge: true)
             }
             if canSendTodo(row, in: list) {
                 actions += [
@@ -2098,8 +2320,10 @@ struct ListsBrowserView: View {
     }
 
     /// Drag / drop reorder for to-do rows (PLAN §6.5; web long-press then drag).
-    /// iOS uses `draggable` + `dropDestination` only: List `onMove` plus row
-    /// drag aborts in UIKit (`beginReorderingForItemAtIndexPath:cell:`).
+    /// iOS never pairs List `onMove` with row `draggable`: that aborts in UIKit
+    /// (`beginReorderingForItemAtIndexPath:cell:`). iOS 27 reorders with
+    /// `reorderable()` and keeps `draggable` for sidebar drops. iOS 18–26
+    /// reorders with `onMove` and leaves row drag off.
     @ViewBuilder
     private func reorderableListRow(
         _ row: Row,
@@ -2109,6 +2333,36 @@ struct ListsBrowserView: View {
     ) -> some View {
         let canDrag = !selecting && row.isTodo && ListReorder.allowsDrag(in: list) && peers.contains(row.id)
         if canDrag {
+            #if os(iOS)
+            if #available(iOS 27.0, *) {
+                listRow(row, list: list, colors: colors)
+                    .draggable(row.id) {
+                        Text(row.title.isEmpty ? "Untitled" : row.title)
+                            .dayruleRowTitle()
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(colors.bg)
+                            .overlay(Rectangle().strokeBorder(colors.hairline, lineWidth: 1))
+                    }
+                    .dropDestination(for: String.self) { items, _ in
+                        guard let from = items.first else { return false }
+                        return dropTodo(dragging: from, onto: row.id, peers: peers, list: list)
+                    }
+                    .dayrulePaperListRowFill(
+                        selected: selecting && selectedIds.contains(row.id),
+                        colors: colors
+                    )
+            } else {
+                // Sidebar drops still need a drag payload. `itemProvider`
+                // avoids pairing List onMove with row `draggable`.
+                listRow(row, list: list, colors: colors)
+                    .itemProvider { NSItemProvider(object: row.id as NSString) }
+                    .dayrulePaperListRowFill(
+                        selected: selecting && selectedIds.contains(row.id),
+                        colors: colors
+                    )
+            }
+            #else
             listRow(row, list: list, colors: colors)
                 .draggable(row.id) {
                     Text(row.title.isEmpty ? "Untitled" : row.title)
@@ -2122,9 +2376,18 @@ struct ListsBrowserView: View {
                     guard let from = items.first else { return false }
                     return dropTodo(dragging: from, onto: row.id, peers: peers, list: list)
                 }
+                .dayrulePaperListRowFill(
+                    selected: selecting && selectedIds.contains(row.id),
+                    colors: colors
+                )
+            #endif
         } else {
             listRow(row, list: list, colors: colors)
                 .moveDisabled(true)
+                .dayrulePaperListRowFill(
+                    selected: selecting && selectedIds.contains(row.id),
+                    colors: colors
+                )
         }
     }
 
@@ -2180,6 +2443,10 @@ struct ListsBrowserView: View {
         .contextMenu {
             rowContextMenu(row, list: list)
         }
+        .dayrulePaperListRowFill(
+            selected: selecting && selectedIds.contains(row.id),
+            colors: colors
+        )
     }
 
     private func chipHandler(for row: Row) -> (() -> Void)? {
@@ -2339,7 +2606,7 @@ struct ListsBrowserView: View {
             model.undoNotice("Converted \(title) to a project")
             openProject(project.id)
         } catch {
-            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
+            model.postUserError(error.localizedDescription)
         }
     }
 
@@ -2371,7 +2638,7 @@ struct ListsBrowserView: View {
             model.noteEntitiesChanged()
             openProject(project.id)
         } catch {
-            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
+            model.postUserError(error.localizedDescription)
         }
     }
 
@@ -2383,7 +2650,7 @@ struct ListsBrowserView: View {
             model.noteEntitiesChanged()
             openArea(area.id)
         } catch {
-            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
+            model.postUserError(error.localizedDescription)
         }
     }
 
@@ -2556,7 +2823,7 @@ struct ListsBrowserView: View {
             return TrailingChip(
                 systemImage: "clock",
                 label: DayruleDateFormat.daysPast(start, today: ctx.today, word: .late),
-                isOverdue: true,
+                isOverdue: false,
                 action: .when
             )
         }
@@ -2684,11 +2951,8 @@ struct ListsBrowserView: View {
             addDrafts.clear(list)
             model.noteEntitiesChanged()
             model.feedbackAdd()
-            if chip != nil {
-                model.bumpHaptic(\.chip)
-            }
         } catch {
-            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
+            model.postUserError(error.localizedDescription)
         }
     }
 
@@ -2720,11 +2984,11 @@ struct ListsBrowserView: View {
             id: id,
             before: neighbours.before,
             after: neighbours.after,
-            list: list
+            list: list,
+            acknowledge: true
         )
     }
 
-    #if os(macOS)
     private func moveTodos(peers: [ID], source: IndexSet, destination: Int, list: ListName) {
         guard !selecting, ListReorder.allowsDrag(in: list),
               let neighbours = ListReorder.neighbours(
@@ -2735,6 +2999,106 @@ struct ListsBrowserView: View {
         else { return }
         applyTodoReorder(
             id: neighbours.id,
+            before: neighbours.before,
+            after: neighbours.after,
+            list: list
+        )
+    }
+
+    #if os(iOS)
+    private static let notNowReorderCollection = "notNow"
+
+    private struct IOSListReorderAvailability: ViewModifier {
+        var enabled: Bool
+        var grouped: Bool
+        var move: (_ sources: [ID], _ collection: String?, _ before: ID?, _ atEnd: Bool) -> Void
+
+        func body(content: Content) -> some View {
+            if #available(iOS 27.0, *) {
+                if grouped {
+                    content.modifier(IOSGroupedListReorderContainer(enabled: enabled, move: move))
+                } else {
+                    content.modifier(IOSListReorderContainer(enabled: enabled) { sources, before, atEnd in
+                        move(sources, nil, before, atEnd)
+                    })
+                }
+            } else {
+                content
+            }
+        }
+    }
+
+    @available(iOS 27.0, *)
+    private struct IOSListReorderContainer: ViewModifier {
+        var enabled: Bool
+        var move: (_ sources: [ID], _ before: ID?, _ atEnd: Bool) -> Void
+
+        func body(content: Content) -> some View {
+            content.reorderContainer(for: Row.self, itemID: \.id, isEnabled: enabled) { difference in
+                switch difference.destination.position {
+                case .before(let onto):
+                    move(difference.sources, onto, false)
+                case .end:
+                    move(difference.sources, nil, true)
+                }
+            }
+        }
+    }
+
+    @available(iOS 27.0, *)
+    private struct IOSGroupedListReorderContainer: ViewModifier {
+        var enabled: Bool
+        var move: (_ sources: [ID], _ collection: String?, _ before: ID?, _ atEnd: Bool) -> Void
+
+        func body(content: Content) -> some View {
+            content.reorderContainer(for: Row.self, itemID: \.id, in: String.self, isEnabled: enabled) { difference in
+                switch difference.destination.position {
+                case .before(let onto):
+                    move(difference.sources, difference.destination.collectionID, onto, false)
+                case .end:
+                    move(difference.sources, difference.destination.collectionID, nil, true)
+                }
+            }
+        }
+    }
+
+    private func applyGroupedListReorder(
+        sources: [ID],
+        collection: String?,
+        before onto: ID?,
+        atEnd: Bool
+    ) {
+        guard let id = sources.first, let collection else { return }
+        if collection == Self.notNowReorderCollection {
+            let peers = rows(for: .notNow).filter(\.isTodo).map(\.id)
+            guard peers.contains(id) else { return }
+            applyListReorder(sources: sources, before: onto, atEnd: atEnd, peers: peers, list: .notNow)
+            return
+        }
+        guard let group = backlogGroupSections().first(where: { $0.id == collection }),
+              group.peers.contains(id)
+        else { return }
+        applyListReorder(sources: sources, before: onto, atEnd: atEnd, peers: group.peers, list: .backlog)
+    }
+
+    private func applyListReorder(
+        sources: [ID],
+        before onto: ID?,
+        atEnd: Bool,
+        peers: [ID],
+        list: ListName
+    ) {
+        guard !selecting, ListReorder.allowsDrag(in: list),
+              let id = sources.first,
+              let neighbours = ListReorder.neighbours(
+                peers: peers,
+                dragging: id,
+                before: onto,
+                atEnd: atEnd
+              )
+        else { return }
+        applyTodoReorder(
+            id: id,
             before: neighbours.before,
             after: neighbours.after,
             list: list
@@ -2751,7 +3115,14 @@ struct ListsBrowserView: View {
         return true
     }
 
-    private func applyTodoReorder(id: ID, before: ID?, after: ID?, list: ListName) {
+    private func applyTodoReorder(
+        id: ID,
+        before: ID?,
+        after: ID?,
+        list: ListName,
+        acknowledge: Bool = false
+    ) {
+        let snapshot = model.entities
         do {
             try model.store.run("Reorder") { d, env in
                 try Commands.reorder(
@@ -2764,9 +3135,14 @@ struct ListsBrowserView: View {
                     after: after
                 )
             }
+            guard model.entities != snapshot else { return }
             model.noteEntitiesChanged()
+            // Native list drag already supplies a drop haptic on iOS.
+            if acknowledge {
+                model.feedbackReorder()
+            }
         } catch {
-            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
+            model.postUserError(error.localizedDescription)
         }
     }
 
@@ -2797,23 +3173,29 @@ struct ListsBrowserView: View {
 
     private func completeSelection() {
         let ids = Array(selectedIds)
-        guard !ids.isEmpty else { return }
-        model.armAllClearIfCompletingEmpties(activeList, ids: ids)
+        let completing = ids.filter { model.isOpenItem($0) }
+        guard !completing.isEmpty else { return }
+        let openBefore = model.openWorkCount(in: activeList)
+        let before = model.entities
         model.store.run("Complete") { d, env in
-            Commands.setStatus(d, env, ids: ids, status: .completed)
+            Commands.setStatus(d, env, ids: completing, status: .completed)
         }
-        for id in ids { model.linger.hold(id) }
+        guard model.entities != before else { return }
+        for id in completing { model.linger.hold(id) }
         model.noteEntitiesChanged()
-        model.undoNotice(ids.count == 1 ? "Completed 1 to-do" : "Completed \(ids.count) to-dos")
+        model.feedbackCompleted(list: activeList, openBefore: openBefore, source: "completeSelection")
+        model.undoNotice(completing.count == 1 ? "Completed 1 to-do" : "Completed \(completing.count) to-dos")
         exitSelecting()
     }
 
     private func trashSelection() {
         let ids = Array(selectedIds)
         guard !ids.isEmpty else { return }
+        let before = model.entities
         model.store.run("Trash") { d, env in
             Commands.trashItems(d, env, ids: ids)
         }
+        guard model.entities != before else { return }
         model.noteEntitiesChanged()
         model.feedbackTrash()
         model.undoNotice(ids.count == 1 ? "Moved 1 to-do to Trash" : "Moved \(ids.count) to-dos to Trash")
@@ -2824,12 +3206,12 @@ struct ListsBrowserView: View {
         let open = model.entities.todos[id]?.status == .open
             || model.entities.projects[id]?.status == .open
         let status: Status = open ? .completed : .open
-        if status == .completed {
-            model.armAllClearIfCompletingEmpties(activeList, id: id)
-        }
+        let openBefore = model.openWorkCount(in: activeList)
+        let before = model.entities
         model.store.run(status == .completed ? "Complete" : "Reopen") { d, env in
             Commands.setStatus(d, env, ids: [id], status: status)
         }
+        guard model.entities != before else { return }
         // Hold the row so the pop and tick are seen before it folds away (PLAN §6.4).
         if status == .completed {
             model.linger.hold(id)
@@ -2838,8 +3220,11 @@ struct ListsBrowserView: View {
         }
         model.noteEntitiesChanged()
         if status == .completed {
+            model.feedbackCompleted(list: activeList, openBefore: openBefore)
             // The notice also announces it: the linger is too short for VoiceOver (PLAN §6.7).
             model.undoNotice("Completed \(title)")
+        } else {
+            model.feedbackReopen()
         }
     }
 
@@ -2853,19 +3238,24 @@ struct ListsBrowserView: View {
     }
 
     private func trash(_ id: ID, title: String) {
+        let before = model.entities
         model.store.run("Trash") { d, env in
             Commands.trashItems(d, env, ids: [id])
         }
+        guard model.entities != before else { return }
         model.noteEntitiesChanged()
         model.feedbackTrash()
         model.undoNotice("Moved \(title) to Trash")
     }
 
     private func restore(_ id: ID) {
+        let before = model.entities
         model.store.run("Restore") { d, env in
             Commands.restoreItems(d, env, ids: [id])
         }
+        guard model.entities != before else { return }
         model.noteEntitiesChanged()
+        model.feedbackRestore()
     }
 
     private func emptyTrash() {
@@ -3167,6 +3557,7 @@ private struct PinnedListAddBar: View {
     var focusNonce: Int
     var seedWhen: AddWhenChoice?
     var keepFocusAfterSubmit: Bool
+    var onWhenChipChange: (() -> Void)? = nil
     var onSubmit: (String, AddWhenChoice?) -> Void
 
     var body: some View {
@@ -3175,9 +3566,44 @@ private struct PinnedListAddBar: View {
             colors: colors,
             focusNonce: focusNonce,
             seedWhen: seedWhen,
-            keepFocusAfterSubmit: keepFocusAfterSubmit
-        ) { title, when in
-            onSubmit(title, when)
+            keepFocusAfterSubmit: keepFocusAfterSubmit,
+            onSubmit: { title, when in
+                onSubmit(title, when)
+            },
+            onWhenChipChange: onWhenChipChange
+        )
+    }
+}
+
+/// Arrow keys walk areas and projects. While a list is open, `List(selection:)`
+/// already moves between lists, so this stays off to avoid a double step.
+private struct SidebarKeyboardMoveModifier: ViewModifier {
+    var enabled: Bool
+    var move: (Int) -> Void
+
+    func body(content: Content) -> some View {
+        if enabled {
+            #if os(macOS)
+            content.onMoveCommand { direction in
+                switch direction {
+                case .up: move(-1)
+                case .down: move(1)
+                default: break
+                }
+            }
+            #else
+            content
+                .onKeyPress(.upArrow) {
+                    move(-1)
+                    return .handled
+                }
+                .onKeyPress(.downArrow) {
+                    move(1)
+                    return .handled
+                }
+            #endif
+        } else {
+            content
         }
     }
 }

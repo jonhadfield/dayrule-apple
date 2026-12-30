@@ -52,6 +52,32 @@ enum ListReorder {
         ]
     }
 
+    /// Neighbours after moving `id` to a reorder destination in `peers`.
+    /// `before` is the item that should follow `id`; `atEnd` sends `id` last.
+    static func neighbours(
+        peers: [ID],
+        dragging id: ID,
+        before onto: ID?,
+        atEnd: Bool
+    ) -> (before: ID?, after: ID?)? {
+        guard let from = peers.firstIndex(of: id) else { return nil }
+        let to: Int
+        if atEnd {
+            to = peers.count
+        } else if let onto, let index = peers.firstIndex(of: onto) {
+            guard id != onto else { return nil }
+            to = index
+        } else {
+            return nil
+        }
+        let moved = arrayMove(peers, from: from, to: to)
+        guard moved != peers, let i = moved.firstIndex(of: id) else { return nil }
+        return (
+            before: i > 0 ? moved[i - 1] : nil,
+            after: i + 1 < moved.count ? moved[i + 1] : nil
+        )
+    }
+
     /// Neighbours after a SwiftUI `onMove` of one index in `peers`.
     static func neighbours(
         peers: [ID],

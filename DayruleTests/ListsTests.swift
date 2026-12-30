@@ -131,6 +131,132 @@ struct ListsTests {
         ])
     }
 
+    @Test("backlog is empty when nothing is ready and undated")
+    func backlogEmpty() {
+        let w = World()
+        w.todo()
+        w.todo(start: .later)
+        w.todo(start: .ready, startDate: "2026-10-05")
+        #expect(Lists.backlog(w.e, ctx).isEmpty)
+    }
+
+    @Test("backlog skips closed projects and missing parents")
+    func backlogClosedAndMissingParents() {
+        let w = World()
+        let closed = w.project(status: .completed, completedAt: "2026-10-03T00:00:00Z")
+        w.todo(projectId: closed.id, start: .ready)
+        let area = w.area()
+        let missingProject = w.todo(projectId: "proj-missing", areaId: area.id, start: .ready)
+        let missingArea = w.todo(areaId: "area-missing", start: .ready)
+        let groups = Lists.backlog(w.e, ctx)
+        #expect(groups.map { ids($0.todos) } == [[missingArea.id], [missingProject.id]])
+        #expect(groups.map { containerKey($0.container) } == ["none", "a:\(area.id)"])
+    }
+
+    @Test("backlog keeps mixed loose and grouped items in order")
+    func backlogMixedAndLargeGroup() {
+        let w = World()
+        let project = w.project()
+        let seed = w.todo(title: "Seed", start: .ready)
+        w.e.todos.removeValue(forKey: seed.id)
+        let loose = w.addClonedTodos(count: 3, seed: seed, projectIds: [nil])
+        let grouped = w.addClonedTodos(count: 40, seed: seed, projectIds: [project.id])
+        let groups = Lists.backlog(w.e, ctx)
+        #expect(groups.map { containerKey($0.container) } == ["none", "p:\(project.id)"])
+        #expect(ids(groups[0].todos) == loose.map(\.id))
+        #expect(ids(groups[1].todos) == grouped.map(\.id))
+    }
+
+    @Test("backlog follows moves between containers and undo")
+    @MainActor
+    func backlogMoveAndUndo() throws {
+        final class Seq: @unchecked Sendable {
+            private var n = 0
+            func next() -> String {
+                n += 1
+                return String(format: "id-%04d", n)
+            }
+        }
+        let seq = Seq()
+        let store = EntityStore(clock: StoreClock(
+            now: { Date(timeIntervalSince1970: 1_700_000_000) },
+            newId: { seq.next() },
+            hlc: HLC(device: "testdevice1") { 1_700_000_000_000 }
+        ))
+        let project = try store.run("Project") { d, env in
+            try Commands.createProject(d, env, title: "Kitchen")
+        }
+        let todo = try store.run("Add") { d, env in
+            try Commands.createTodo(d, env, .init(title: "Paint", placement: .ready))
+        }
+        let ctx = Lists.Context(today: When.toLocalDate(Date(timeIntervalSince1970: 1_700_000_000)), keepVisible: nil)
+        #expect(Lists.backlog(store.entities, ctx).map { ids($0.todos) } == [[todo.id]])
+
+        try store.run("Move") { d, env in
+            try Commands.moveTodos(d, env, ids: [todo.id], target: .project(projectId: project.id))
+        }
+        let moved = Lists.backlog(store.entities, ctx)
+        #expect(moved.map { containerKey($0.container) } == ["p:\(project.id)"])
+        #expect(moved.map { ids($0.todos) } == [[todo.id]])
+
+        _ = store.undo()
+        let undone = Lists.backlog(store.entities, ctx)
+        #expect(undone.map { containerKey($0.container) } == ["none"])
+        #expect(undone.map { ids($0.todos) } == [[todo.id]])
+    }
+
+    @Test("backlog reorder stays inside the project group and undoes")
+    @MainActor
+    func backlogReorderAndUndo() throws {
+        final class Seq: @unchecked Sendable {
+            private var n = 0
+            func next() -> String {
+                n += 1
+                return String(format: "id-%04d", n)
+            }
+        }
+        let seq = Seq()
+        let store = EntityStore(clock: StoreClock(
+            now: { Date(timeIntervalSince1970: 1_700_000_000) },
+            newId: { seq.next() },
+            hlc: HLC(device: "testdevice1") { 1_700_000_000_000 }
+        ))
+        let project = try store.run("Project") { d, env in
+            try Commands.createProject(d, env, title: "Kitchen")
+        }
+        let first = try store.run("Add") { d, env in
+            try Commands.createTodo(
+                d, env, .init(title: "first", placement: .project(projectId: project.id, headingId: nil))
+            )
+        }
+        let last = try store.run("Add") { d, env in
+            try Commands.createTodo(
+                d, env, .init(title: "last", placement: .project(projectId: project.id, headingId: nil))
+            )
+        }
+        let ctx = Lists.Context(today: When.toLocalDate(Date(timeIntervalSince1970: 1_700_000_000)), keepVisible: nil)
+        let before = Lists.backlog(store.entities, ctx)
+        #expect(before.map { ids($0.todos) } == [[first.id, last.id]])
+
+        try store.run("Reorder") { d, env in
+            try Commands.reorder(
+                d, env, collection: .todos, id: last.id, field: .order,
+                before: nil, after: first.id
+            )
+        }
+        #expect(Lists.backlog(store.entities, ctx).map { ids($0.todos) } == [[last.id, first.id]])
+        _ = store.undo()
+        #expect(Lists.backlog(store.entities, ctx).map { ids($0.todos) } == [[first.id, last.id]])
+    }
+
+    private func containerKey(_ container: Lists.Container) -> String {
+        switch container {
+        case .none: "none"
+        case .area(let area): "a:\(area.id)"
+        case .project(let project): "p:\(project.id)"
+        }
+    }
+
     @Test("not now lists Later projects and loose Later to-dos")
     func notNowBasic() {
         let w = World()

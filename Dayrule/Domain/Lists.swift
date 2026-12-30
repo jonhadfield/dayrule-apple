@@ -105,6 +105,15 @@ enum Lists {
             .sorted { byOrder(.todo($0), .todo($1)) }
     }
 
+    /// Open Inbox membership without sorting — used to choose All clear.
+    static func openInboxCount(_ e: Entities, _ ctx: Context) -> Int {
+        e.todos.values.filter {
+            $0.status == .open
+                && isVisible(e, .todo($0), ctx)
+                && effectiveStart(e, .todo($0)) == .inbox
+        }.count
+    }
+
     private static func isDueToday(_ item: ListItem, _ ctx: Context) -> Bool {
         (item.startDate.map { $0 <= ctx.today } ?? false)
             || (item.deadline.map { $0 <= ctx.today } ?? false)
@@ -118,6 +127,16 @@ enum Lists {
                     && isDueToday($0, ctx)
             }
             .sorted(by: byTodayOrder)
+    }
+
+    /// Open Today membership, including projects, without sorting.
+    static func openTodayCount(_ e: Entities, _ ctx: Context) -> Int {
+        items(e).filter {
+            $0.status == .open
+                && isVisible(e, $0, ctx)
+                && effectiveStart(e, $0) != .later
+                && isDueToday($0, ctx)
+        }.count
     }
 
     static func isOverdue(_ item: ListItem, _ ctx: Context) -> Bool {
@@ -211,30 +230,19 @@ enum Lists {
 
     static func backlog(_ e: Entities, _ ctx: Context) -> [Group] {
         var groups: [String: Group] = [:]
-        func groupFor(_ t: Todo) -> Group {
+
+        for t in e.todos.values {
+            guard isAvailable(e, t, ctx) else { continue }
             let project = projectOf(e, t)
+            if let project, project.status != .open { continue }
             let area = t.areaId.flatMap { e.areas[$0] }
             let key = project.map { "p:\($0.id)" } ?? area.map { "a:\($0.id)" } ?? "none"
-            if let g = groups[key] { return g }
             let container: Container = {
                 if let project { return .project(project) }
                 if let area { return .area(area) }
                 return .none
             }()
-            let g = Group(container: container, todos: [])
-            groups[key] = g
-            return g
-        }
-
-        for t in e.todos.values {
-            guard isAvailable(e, t, ctx) else { continue }
-            if let project = projectOf(e, t), project.status != .open { continue }
-            let key = projectOf(e, t).map { "p:\($0.id)" }
-                ?? t.areaId.flatMap { e.areas[$0] }.map { "a:\($0.id)" }
-                ?? "none"
-            var g = groupFor(t)
-            g.todos.append(t)
-            groups[key] = g
+            groups[key, default: Group(container: container, todos: [])].todos.append(t)
         }
 
         func rank(_ g: Group) -> (Int, String, String) {

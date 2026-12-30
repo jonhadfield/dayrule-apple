@@ -56,6 +56,18 @@ struct ListReorderTests {
         #expect(moves.count == 3)
     }
 
+    @Test("reorder destination moves to the target index or the end")
+    func reorderDestination() {
+        let peers = ["a", "b", "c"]
+        let ontoNext = ListReorder.neighbours(peers: peers, dragging: "a", before: "b", atEnd: false)
+        #expect(ontoNext?.before == "b")
+        #expect(ontoNext?.after == "c")
+        let toEnd = ListReorder.neighbours(peers: peers, dragging: "a", before: nil, atEnd: true)
+        #expect(toEnd?.before == "c")
+        #expect(toEnd?.after == nil)
+        #expect(ListReorder.neighbours(peers: peers, dragging: "a", before: "a", atEnd: false) == nil)
+    }
+
     @Test("onMove destination maps like SwiftUI List")
     func onMoveNeighbours() {
         let peers = ["a", "b", "c"]

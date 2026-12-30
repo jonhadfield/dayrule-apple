@@ -121,22 +121,40 @@ final class DayruleUITests: XCTestCase {
         let offList = app.coordinate(withNormalizedOffset: CGVector(
             dx: (first.frame.midX - app.frame.minX) / app.frame.width, dy: 0.02
         ))
-        start.press(forDuration: 1.2, thenDragTo: offList)
+        // A 1.2s stationary hold opens the row menu. Press, then drag slowly so
+        // the row lifts; a menu-only gesture must not pass this check.
+        start.press(
+            forDuration: 0.6,
+            thenDragTo: offList,
+            withVelocity: .slow,
+            thenHoldForDuration: 0.4
+        )
 
         XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertFalse(
+            app.buttons["When…"].exists || app.menuItems["When…"].exists,
+            "off-list drag should lift the row instead of leaving the context menu up"
+        )
         dismissRowMenuIfNeeded(in: app)
         assertRowOrder(first, above: second)
     }
 
-    /// Removing List.onMove on iOS must still allow a real drop on another row.
+    /// A lifted row dropped on another Inbox row must change the visible order.
     @MainActor
     func testDraggingTodoOntoAnotherRowReordersInbox() {
         let (app, first, second) = launchInboxWithDragRows()
         let centre = CGVector(dx: 0.5, dy: 0.5)
         first.coordinate(withNormalizedOffset: centre).press(
-            forDuration: 1.2, thenDragTo: second.coordinate(withNormalizedOffset: centre)
+            forDuration: 0.6,
+            thenDragTo: second.coordinate(withNormalizedOffset: centre),
+            withVelocity: .slow,
+            thenHoldForDuration: 0.4
         )
         XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertFalse(
+            app.buttons["When…"].exists || app.menuItems["When…"].exists,
+            "row drag should lift instead of leaving the context menu up"
+        )
         assertRowOrder(second, above: first)
     }
 
@@ -425,7 +443,7 @@ final class DayruleUITests: XCTestCase {
             addField.typeText("\n")
         }
         if !browse.waitForExistence(timeout: 2) {
-            let done = app.buttons["Done"]
+            let done = app.keyboards.buttons["Done"]
             if done.exists { done.tap() }
         }
         XCTAssertTrue(

@@ -148,15 +148,21 @@ struct MoveSheetView: View {
     }
 
     private func apply(_ target: Commands.MoveTarget) {
+        let before = model.entities
         do {
             try model.store.run("Move") { d, env in
                 try Commands.moveTodos(d, env, ids: ids, target: target)
             }
+            guard model.entities != before else {
+                dismiss()
+                return
+            }
             model.noteEntitiesChanged()
+            model.feedbackSelection(source: "move")
             model.undoNotice(undoMessage(for: target))
             dismiss()
         } catch {
-            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
+            model.postUserError(error.localizedDescription)
         }
     }
 

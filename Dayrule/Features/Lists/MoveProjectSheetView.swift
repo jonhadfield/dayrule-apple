@@ -80,11 +80,17 @@ struct MoveProjectSheetView: View {
     private func apply(_ areaId: ID?) {
         let raw = model.entities.projects[projectId]?.title ?? ""
         let display = raw.isEmpty ? "Project" : raw
+        let before = model.entities
         do {
             try model.store.run("Move Project") { d, env in
                 try Commands.moveProject(d, env, id: projectId, areaId: areaId)
             }
+            guard model.entities != before else {
+                dismiss()
+                return
+            }
             model.noteEntitiesChanged()
+            model.feedbackSelection(source: "move")
             if let areaId {
                 let areaTitle = model.entities.areas[areaId]?.title ?? ""
                 model.undoNotice(
@@ -97,7 +103,7 @@ struct MoveProjectSheetView: View {
             }
             dismiss()
         } catch {
-            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
+            model.postUserError(error.localizedDescription)
         }
     }
 }

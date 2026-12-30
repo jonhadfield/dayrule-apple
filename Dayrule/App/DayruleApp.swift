@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 #if os(macOS)
 import AppKit
 #endif
@@ -234,6 +237,16 @@ private struct DayruleWindowRoot: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var showPrivacyCover = false
+    #if os(iOS)
+    /// Only the key window pulses; haptic counters live on the shared model.
+    @State private var windowIsKey = true
+    #endif
+
+    #if os(iOS)
+    private var playsHaptics: Bool {
+        scenePhase == .active && windowIsKey && DeviceFeedbackPrefs.hapticsEnabled
+    }
+    #endif
 
     var body: some View {
         RootTint {
@@ -248,22 +261,31 @@ private struct DayruleWindowRoot: View {
         #if os(iOS)
         .environment(\.dayruleTextSizeBump, textSizeBump)
         .sensoryFeedback(.impact(weight: .light), trigger: model.haptics.add) { _, _ in
-            DeviceFeedbackPrefs.hapticsEnabled
+            playsHaptics
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: model.haptics.complete) { _, _ in
+            playsHaptics
+        }
+        .sensoryFeedback(.success, trigger: model.haptics.allClear) { _, _ in
+            playsHaptics
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: model.haptics.trash) { _, _ in
-            DeviceFeedbackPrefs.hapticsEnabled
+            playsHaptics
         }
-        .sensoryFeedback(.success, trigger: model.haptics.unlock) { _, _ in
-            DeviceFeedbackPrefs.hapticsEnabled
+        .sensoryFeedback(.impact(weight: .light), trigger: model.haptics.undo) { _, _ in
+            playsHaptics
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: model.haptics.reorder) { _, _ in
+            playsHaptics
         }
         .sensoryFeedback(.selection, trigger: model.haptics.chip) { _, _ in
-            DeviceFeedbackPrefs.hapticsEnabled
+            playsHaptics
         }
         .sensoryFeedback(.error, trigger: model.haptics.error) { _, _ in
-            DeviceFeedbackPrefs.hapticsEnabled
+            playsHaptics
         }
-        .sensoryFeedback(.error, trigger: model.notices.errorPulse) { _, _ in
-            DeviceFeedbackPrefs.hapticsEnabled
+        .background {
+            KeyWindowProbe(isKey: $windowIsKey)
         }
         #endif
         #if os(macOS)
@@ -404,6 +426,57 @@ private func applyMacAppearance(_ preference: AppearancePreference) {
     NSApp.appearance = appearance
     for window in NSApp.windows {
         window.appearance = appearance
+    }
+}
+#endif
+
+#if os(iOS)
+/// Reports whether this scene owns the key window, so only the initiating
+/// window plays a haptic when several Dayrule windows are active.
+private struct KeyWindowProbe: UIViewRepresentable {
+    @Binding var isKey: Bool
+
+    func makeUIView(context: Context) -> ProbeView {
+        let view = ProbeView()
+        view.onChange = { isKey = $0 }
+        return view
+    }
+
+    func updateUIView(_ uiView: ProbeView, context: Context) {
+        uiView.onChange = { isKey = $0 }
+        uiView.report()
+    }
+
+    final class ProbeView: UIView {
+        var onChange: ((Bool) -> Void)?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            NotificationCenter.default.removeObserver(self)
+            if window != nil {
+                NotificationCenter.default.addObserver(
+                    self,
+                    selector: #selector(report),
+                    name: UIWindow.didBecomeKeyNotification,
+                    object: nil
+                )
+                NotificationCenter.default.addObserver(
+                    self,
+                    selector: #selector(report),
+                    name: UIWindow.didResignKeyNotification,
+                    object: nil
+                )
+            }
+            report()
+        }
+
+        @objc func report() {
+            onChange?(window?.isKeyWindow == true)
+        }
+
+        deinit {
+            NotificationCenter.default.removeObserver(self)
+        }
     }
 }
 #endif

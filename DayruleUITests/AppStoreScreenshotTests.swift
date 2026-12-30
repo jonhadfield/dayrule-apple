@@ -287,8 +287,8 @@ final class AppStoreScreenshotTests: XCTestCase {
                     field.typeText("\n")
                 } else if app.navigationBars["To-do"].exists {
                     app.navigationBars["To-do"].tap()
-                } else if app.buttons["Done"].exists {
-                    app.buttons["Done"].tap()
+                } else if app.keyboards.buttons["Done"].exists {
+                    app.keyboards.buttons["Done"].tap()
                 } else if app.navigationBars.firstMatch.exists {
                     app.navigationBars.firstMatch.coordinate(
                         withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)
@@ -824,8 +824,12 @@ final class AppStoreScreenshotTests: XCTestCase {
             }
             if app.buttons["Close"].waitForExistence(timeout: 1) {
                 app.buttons["Close"].tap()
-            } else if app.buttons["Done"].waitForExistence(timeout: 1) {
-                app.buttons["Done"].tap()
+            } else if app.buttons.matching(
+                NSPredicate(format: "label == %@ AND identifier != %@", "Done", "list.sidebar.done")
+            ).firstMatch.waitForExistence(timeout: 1) {
+                app.buttons.matching(
+                    NSPredicate(format: "label == %@ AND identifier != %@", "Done", "list.sidebar.done")
+                ).firstMatch.tap()
             } else {
                 app.swipeDown()
             }
