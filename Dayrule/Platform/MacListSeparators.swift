@@ -183,25 +183,33 @@ final class DayrulePaperScroller: NSScroller {
 @MainActor
 enum MacSidebarFocus {
     private static weak var table: NSTableView?
+    private static var claimGeneration = 0
 
     static func register(_ table: NSTableView) {
         self.table = table
     }
 
+    /// Drop any sidebar claim scheduled before Add asked for focus.
+    static func yieldToAdd() {
+        claimGeneration &+= 1
+    }
+
     static func claim() {
+        let generation = claimGeneration
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
-                claimNow()
+                claimNow(generation: generation)
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
             MainActor.assumeIsolated {
-                claimNow()
+                claimNow(generation: generation)
             }
         }
     }
 
-    private static func claimNow() {
+    private static func claimNow(generation: Int) {
+        guard generation == claimGeneration else { return }
         guard let table, table.window != nil, table.acceptsFirstResponder else { return }
         guard let window = table.window else { return }
         if window.firstResponder === table { return }

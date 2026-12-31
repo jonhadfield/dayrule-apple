@@ -204,6 +204,11 @@ struct ListsBrowserView: View {
                     selection = name
                 }
             }
+            .onChange(of: addFocusNonce) { _, _ in
+                #if os(macOS)
+                MacSidebarFocus.yieldToAdd()
+                #endif
+            }
     }
 
     private var browserWithSheets: some View {
@@ -1698,6 +1703,7 @@ struct ListsBrowserView: View {
                         && ListReorder.allowsDrag(in: list)
                         && !selecting
                     #if os(iOS)
+                    #if compiler(>=6.4)
                     if #available(iOS 27.0, *) {
                         ForEach(listRows, id: \.id) { row in
                             reorderableListRow(row, list: list, colors: colors, peers: peers)
@@ -1714,6 +1720,16 @@ struct ListsBrowserView: View {
                         }
                         .moveDisabled(!onMoveOK)
                     }
+                    #else
+                    // Xcode 16.4 cannot type-check `reorderable()`.
+                    ForEach(listRows, id: \.id) { row in
+                        reorderableListRow(row, list: list, colors: colors, peers: peers)
+                    }
+                    .onMove { source, destination in
+                        moveTodos(peers: peers, source: source, destination: destination, list: list)
+                    }
+                    .moveDisabled(!onMoveOK)
+                    #endif
                     #else
                     ForEach(listRows, id: \.id) { row in
                         reorderableListRow(row, list: list, colors: colors, peers: peers)
@@ -2164,6 +2180,7 @@ struct ListsBrowserView: View {
             // Each Backlog container is its own sortable group, matching web ItemList.
             ForEach(backlogGroupSections(), id: \.id) { group in
                 #if os(iOS)
+                #if compiler(>=6.4)
                 if #available(iOS 27.0, *) {
                     ForEach(group.rows, id: \.id) { row in
                         reorderableListRow(row, list: .backlog, colors: colors, peers: group.peers)
@@ -2197,11 +2214,26 @@ struct ListsBrowserView: View {
                 }
                 .moveDisabled(selecting)
                 #endif
+                #else
+                ForEach(group.rows, id: \.id) { row in
+                    reorderableListRow(row, list: .backlog, colors: colors, peers: group.peers)
+                }
+                .onMove { source, destination in
+                    moveTodos(
+                        peers: group.peers,
+                        source: source,
+                        destination: destination,
+                        list: .backlog
+                    )
+                }
+                .moveDisabled(selecting)
+                #endif
             }
             if !parked.isEmpty {
                 let parkedPeers = parked.filter(\.isTodo).map(\.id)
                 Section {
                     #if os(iOS)
+                    #if compiler(>=6.4)
                     if #available(iOS 27.0, *) {
                         ForEach(parked, id: \.id) { row in
                             reorderableListRow(row, list: .notNow, colors: colors, peers: parkedPeers)
@@ -2221,6 +2253,20 @@ struct ListsBrowserView: View {
                         }
                         .moveDisabled(selecting)
                     }
+                    #else
+                    ForEach(parked, id: \.id) { row in
+                        reorderableListRow(row, list: .notNow, colors: colors, peers: parkedPeers)
+                    }
+                    .onMove { source, destination in
+                        moveTodos(
+                            peers: parkedPeers,
+                            source: source,
+                            destination: destination,
+                            list: .notNow
+                        )
+                    }
+                    .moveDisabled(selecting)
+                    #endif
                     #else
                     ForEach(parked, id: \.id) { row in
                         reorderableListRow(row, list: .notNow, colors: colors, peers: parkedPeers)
@@ -2334,6 +2380,7 @@ struct ListsBrowserView: View {
         let canDrag = !selecting && row.isTodo && ListReorder.allowsDrag(in: list) && peers.contains(row.id)
         if canDrag {
             #if os(iOS)
+            #if compiler(>=6.4)
             if #available(iOS 27.0, *) {
                 listRow(row, list: list, colors: colors)
                     .draggable(row.id) {
@@ -2362,6 +2409,14 @@ struct ListsBrowserView: View {
                         colors: colors
                     )
             }
+            #else
+            listRow(row, list: list, colors: colors)
+                .itemProvider { NSItemProvider(object: row.id as NSString) }
+                .dayrulePaperListRowFill(
+                    selected: selecting && selectedIds.contains(row.id),
+                    colors: colors
+                )
+            #endif
             #else
             listRow(row, list: list, colors: colors)
                 .draggable(row.id) {
@@ -3014,6 +3069,7 @@ struct ListsBrowserView: View {
         var move: (_ sources: [ID], _ collection: String?, _ before: ID?, _ atEnd: Bool) -> Void
 
         func body(content: Content) -> some View {
+            #if compiler(>=6.4)
             if #available(iOS 27.0, *) {
                 if grouped {
                     content.modifier(IOSGroupedListReorderContainer(enabled: enabled, move: move))
@@ -3025,9 +3081,13 @@ struct ListsBrowserView: View {
             } else {
                 content
             }
+            #else
+            content
+            #endif
         }
     }
 
+    #if compiler(>=6.4)
     @available(iOS 27.0, *)
     private struct IOSListReorderContainer: ViewModifier {
         var enabled: Bool
@@ -3061,6 +3121,7 @@ struct ListsBrowserView: View {
             }
         }
     }
+    #endif
 
     private func applyGroupedListReorder(
         sources: [ID],

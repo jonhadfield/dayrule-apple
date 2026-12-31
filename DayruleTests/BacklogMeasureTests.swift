@@ -244,7 +244,12 @@ struct BacklogMeasureTests {
                 group.todos.append(t)
                 let after = group.todos.withUnsafeBufferPointer { $0.baseAddress }
                 if before != after { bufferMoves += 1 }
+                appended += 1
+                if appended % 50 == 0 {
+                    peakSize = max(peakSize, heapSample().sizeInUse)
+                }
                 groups[key] = group
+                continue
             }
             appended += 1
             if appended % 50 == 0 {

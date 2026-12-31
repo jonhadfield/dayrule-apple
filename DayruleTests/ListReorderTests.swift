@@ -59,9 +59,13 @@ struct ListReorderTests {
     @Test("reorder destination moves to the target index or the end")
     func reorderDestination() {
         let peers = ["a", "b", "c"]
-        let ontoNext = ListReorder.neighbours(peers: peers, dragging: "a", before: "b", atEnd: false)
-        #expect(ontoNext?.before == "b")
-        #expect(ontoNext?.after == "c")
+        #expect(ListReorder.neighbours(peers: peers, dragging: "a", before: "b", atEnd: false) == nil)
+        let beforeLast = ListReorder.neighbours(peers: peers, dragging: "a", before: "c", atEnd: false)
+        #expect(beforeLast?.before == "b")
+        #expect(beforeLast?.after == "c")
+        let upward = ListReorder.neighbours(peers: peers, dragging: "c", before: "a", atEnd: false)
+        #expect(upward?.before == nil)
+        #expect(upward?.after == "a")
         let toEnd = ListReorder.neighbours(peers: peers, dragging: "a", before: nil, atEnd: true)
         #expect(toEnd?.before == "c")
         #expect(toEnd?.after == nil)

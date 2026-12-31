@@ -247,6 +247,21 @@ struct FeedbackPolicyTests {
         #expect(sink.events.count == 3)
     }
 
+    @Test("a successful sync lets the same later failure pulse again")
+    func successfulSyncClearsRememberedError() {
+        let (model, sink) = makeModel()
+        model.syncStatus = .offline("")
+        model.testingReportExplicitSyncOutcome()
+        #expect(sink.events.count == 1)
+        model.syncStatus = .synced
+        model.testingReportExplicitSyncOutcome()
+        model.syncStatus = .offline("")
+        model.testingReportExplicitSyncOutcome()
+        #expect(sink.events.count == 2)
+        model.testingReportExplicitSyncOutcome()
+        #expect(sink.events.count == 2)
+    }
+
     @Test("automatic error notices do not pulse")
     func automaticNoticeSilent() {
         let (model, sink) = makeModel()

@@ -69,6 +69,11 @@ struct PinnedPaperAddBar: View {
             focused = true
         }
         .onChange(of: focused) { _, isFocused in
+            #if os(macOS)
+            if isFocused {
+                MacSidebarFocus.yieldToAdd()
+            }
+            #endif
             if !isFocused, !canAdd {
                 pendingWhen = nil
             }

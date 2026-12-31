@@ -289,6 +289,12 @@ struct ListsTests {
         #expect(c.inbox == 1)
         #expect(c.today == 2)
         #expect(c.overdue == 1)
+        #expect(c.inbox == Lists.openInboxCount(w.e, ctx))
+        #expect(c.today == Lists.openTodayCount(w.e, ctx))
+        let displayedToday = Lists.today(w.e, ctx).filter { $0.status == .open }
+        #expect(c.today == displayedToday.count)
+        #expect(c.overdue == displayedToday.filter { Lists.isOverdue($0, ctx) }.count)
+        #expect(c.inbox == Lists.inbox(w.e, ctx).filter { $0.status == .open }.count)
     }
 
     @Test("scheduledOpenCount sums day, month, and waiting buckets")

@@ -331,12 +331,15 @@ enum Lists {
     }
 
     static func sidebarCounts(_ e: Entities, _ ctx: Context) -> SidebarCounts {
-        let t = today(e, ctx)
-        let open = t.filter { $0.status == .open }
-        return SidebarCounts(
-            inbox: inbox(e, ctx).filter { $0.status == .open }.count,
-            today: open.count,
-            overdue: open.filter { isOverdue($0, ctx) }.count
+        SidebarCounts(
+            inbox: openInboxCount(e, ctx),
+            today: openTodayCount(e, ctx),
+            overdue: items(e).filter {
+                isOverdue($0, ctx)
+                    && isVisible(e, $0, ctx)
+                    && effectiveStart(e, $0) != .later
+                    && isDueToday($0, ctx)
+            }.count
         )
     }
 

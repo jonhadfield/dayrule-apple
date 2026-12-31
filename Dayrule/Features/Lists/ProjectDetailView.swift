@@ -72,6 +72,7 @@ struct ProjectDetailView: View {
 
                 let loosePeers = view.todos.map(\.id)
                 #if os(iOS)
+                #if compiler(>=6.4)
                 if #available(iOS 27.0, *) {
                     ForEach(view.todos, id: \.id) { todo in
                         reorderableTodoRow(todo, ctx: ctx, colors: colors, peers: loosePeers)
@@ -93,11 +94,20 @@ struct ProjectDetailView: View {
                     moveTodos(peers: loosePeers, source: source, destination: destination)
                 }
                 #endif
+                #else
+                ForEach(view.todos, id: \.id) { todo in
+                    reorderableTodoRow(todo, ctx: ctx, colors: colors, peers: loosePeers)
+                }
+                .onMove { source, destination in
+                    moveTodos(peers: loosePeers, source: source, destination: destination)
+                }
+                #endif
 
                 ForEach(view.headings, id: \.heading.id) { group in
                     let peers = group.todos.map(\.id)
                     Section {
                         #if os(iOS)
+                        #if compiler(>=6.4)
                         if #available(iOS 27.0, *) {
                             ForEach(group.todos, id: \.id) { todo in
                                 reorderableTodoRow(todo, ctx: ctx, colors: colors, peers: peers)
@@ -111,6 +121,14 @@ struct ProjectDetailView: View {
                                 moveTodos(peers: peers, source: source, destination: destination)
                             }
                         }
+                        #else
+                        ForEach(group.todos, id: \.id) { todo in
+                            reorderableTodoRow(todo, ctx: ctx, colors: colors, peers: peers)
+                        }
+                        .onMove { source, destination in
+                            moveTodos(peers: peers, source: source, destination: destination)
+                        }
+                        #endif
                         #else
                         ForEach(group.todos, id: \.id) { todo in
                             reorderableTodoRow(todo, ctx: ctx, colors: colors, peers: peers)
@@ -647,6 +665,7 @@ struct ProjectDetailView: View {
         peers: [ID]
     ) -> some View {
         #if os(iOS)
+        #if compiler(>=6.4)
         if #available(iOS 27.0, *) {
             todoRow(todo, ctx: ctx, colors: colors, peers: peers)
                 .draggable(todo.id) {
@@ -667,6 +686,11 @@ struct ProjectDetailView: View {
                 .itemProvider { NSItemProvider(object: todo.id as NSString) }
                 .dayrulePaperListRowFill(colors: colors)
         }
+        #else
+        todoRow(todo, ctx: ctx, colors: colors, peers: peers)
+            .itemProvider { NSItemProvider(object: todo.id as NSString) }
+            .dayrulePaperListRowFill(colors: colors)
+        #endif
         #else
         todoRow(todo, ctx: ctx, colors: colors, peers: peers)
             .draggable(todo.id) {
@@ -845,6 +869,7 @@ struct ProjectDetailView: View {
         var move: (_ sources: [ID], _ collection: String, _ before: ID?, _ atEnd: Bool) -> Void
 
         func body(content: Content) -> some View {
+            #if compiler(>=6.4)
             if #available(iOS 27.0, *) {
                 content.reorderContainer(for: Todo.self, itemID: \.id, in: String.self, isEnabled: enabled) { difference in
                     switch difference.destination.position {
@@ -857,6 +882,9 @@ struct ProjectDetailView: View {
             } else {
                 content
             }
+            #else
+            content
+            #endif
         }
     }
 

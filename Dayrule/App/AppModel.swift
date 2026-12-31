@@ -764,7 +764,7 @@ final class AppModel {
             AccessibilityNotification.Announcement(syncStatus.label).post()
             feedbackFailed(syncStatus.label, source: "sync")
         default:
-            break
+            lastUserError = nil
         }
     }
 
@@ -1504,6 +1504,10 @@ final class AppModel {
     /// Sync/hydrate refresh without resetting idle (mirrors `persist` `.sync`).
     func testingEntitiesDidChangeFromSync() {
         entitiesDidChange(animation: nil)
+    }
+
+    func testingReportExplicitSyncOutcome() {
+        reportExplicitSyncOutcome()
     }
 
     /// Settings hold/flush (decision 59): whether a list refresh is deferred.

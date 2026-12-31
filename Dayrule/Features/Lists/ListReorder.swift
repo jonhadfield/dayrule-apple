@@ -66,7 +66,8 @@ enum ListReorder {
             to = peers.count
         } else if let onto, let index = peers.firstIndex(of: onto) {
             guard id != onto else { return nil }
-            to = index
+            // Native `.before` uses the original array. `arrayMove` inserts after removal.
+            to = from < index ? index - 1 : index
         } else {
             return nil
         }
