@@ -900,11 +900,11 @@ struct ListsBrowserView: View {
     /// Mac / iPad sidebar list + New List footer.
     @ViewBuilder
     private func sidebarColumnBody(colors: DayruleColors) -> some View {
-        // Selection is drawn by the row itself. The List binding is nil while
-        // an area or project owns the highlight, and writes are ignored until
-        // a list row is chosen, so opening a project cannot restore the
-        // previous list and mark two rows. Keyboard arrows still move the
-        // List selection while a list is open.
+        // Selection is drawn by the row itself. The List binding stays on the
+        // remembered list while an area or project is open, because a nil
+        // selection drops the iPad detail stack. Writes are ignored until a
+        // list row is chosen, so opening a project cannot restore the previous
+        // list. Keyboard arrows still move the List selection while a list is open.
         List(selection: sidebarListSelection) {
             sidebarRows(colors: colors)
         }
@@ -1065,13 +1065,15 @@ struct ListsBrowserView: View {
         .frame(minHeight: Tokens.minHit)
     }
 
-    /// Nil while an area or project is open, so List selection cannot keep a
-    /// second list row marked. Writes are ignored until a list is chosen.
+    /// Stays on the remembered list while an area or project is open. A nil
+    /// List selection drops the iPad detail stack, so the project page never
+    /// appears. The visible highlight still follows the open area or project.
+    /// Writes are ignored until a list is chosen.
     private var sidebarListSelection: Binding<ListName?> {
         Binding(
             get: {
                 if case .list(let name) = displayedSidebarSelection { return name }
-                return nil
+                return selection ?? .inbox
             },
             set: { newValue in
                 guard orgPath.isEmpty, let newValue else { return }
