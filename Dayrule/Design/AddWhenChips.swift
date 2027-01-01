@@ -42,6 +42,7 @@ enum AddWhenChoice: String, CaseIterable, Identifiable, Sendable {
 struct AddWhenChips: View {
     var colors: DayruleColors
     var selected: AddWhenChoice?
+    var submitsImmediately: Bool = false
     var onSelect: (AddWhenChoice) -> Void
 
     var body: some View {
@@ -63,28 +64,40 @@ struct AddWhenChips: View {
         return Button {
             onSelect(choice)
         } label: {
-            Text(choice.label)
-                .font(DayruleType.meta)
-                .foregroundStyle(isSelected ? colors.bg : tint)
-                .padding(.horizontal, Tokens.Space.m)
-                .padding(.vertical, Tokens.Space.xs)
-                .background(
-                    RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous)
-                        .fill(isSelected ? tint : colors.sidebarWash)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous)
-                        .strokeBorder(
-                            isSelected
-                                ? tint
-                                : colors.hairline,
-                            lineWidth: colors.increasedContrast ? 1.5 : 1
-                        )
-                )
+            HStack(spacing: Tokens.Space.xs) {
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .font(.caption.weight(.semibold))
+                        .accessibilityHidden(true)
+                }
+                Text(choice.label)
+                    .font(DayruleType.meta)
+            }
+            .foregroundStyle(isSelected ? colors.bg : tint)
+            .padding(.horizontal, Tokens.Space.m)
+            .padding(.vertical, Tokens.Space.xs)
+            .background(
+                RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous)
+                    .fill(isSelected ? tint : colors.sidebarWash)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous)
+                    .strokeBorder(
+                        isSelected
+                            ? tint
+                            : colors.hairline,
+                        lineWidth: colors.increasedContrast ? 1.5 : 1
+                    )
+            )
+            #if os(iOS)
+            .frame(minHeight: Tokens.minHit)
+            #endif
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityLabel(choice.label)
+        .accessibilityHint(submitsImmediately ? "Adds this to-do for \(choice.label)" : "")
         .accessibilityIdentifier("list.addWhen.\(choice.rawValue)")
     }
 }

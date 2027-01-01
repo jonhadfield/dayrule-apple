@@ -85,6 +85,18 @@ extension View {
         modifier(DayrulePaperListModifier(macScrollFill: macScrollFill))
     }
 
+    /// Re-apply paper fill after swipe or drag modifiers. Those can restore the
+    /// system white row background on iOS, which breaks the continuous sheet.
+    func dayrulePaperListRowFill(selected: Bool = false, colors: DayruleColors) -> some View {
+        listRowBackground(
+            DayrulePaperRowBackground(
+                fill: selected ? colors.selectedRow : colors.bg,
+                hairline: colors.hairline,
+                showsHairline: true
+            )
+        )
+    }
+
     /// One drawn hairline under a non-`RuledRow` list row (Browse links).
     /// Zero vertical insets so NavigationLink does not pad past the dense row height.
     func dayruleDrawnRowRule(colors: DayruleColors) -> some View {

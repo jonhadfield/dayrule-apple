@@ -83,6 +83,8 @@ struct DayruleSheet<Content: View>: View {
     /// Lets the caller move between `detents` (e.g. grow to .large for a calendar).
     var detentSelection: Binding<PresentationDetent>?
     var isDirty: Bool = false
+    var discardTitle: String = "Discard changes?"
+    var discardMessage: String? = nil
     var content: () -> Content
 
     @Environment(\.colorScheme) private var colorScheme
@@ -101,6 +103,8 @@ struct DayruleSheet<Content: View>: View {
         detents: Set<PresentationDetent> = [.large],
         detentSelection: Binding<PresentationDetent>? = nil,
         isDirty: Bool = false,
+        discardTitle: String = "Discard changes?",
+        discardMessage: String? = nil,
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.title = title
@@ -112,6 +116,8 @@ struct DayruleSheet<Content: View>: View {
         self.detents = detents
         self.detentSelection = detentSelection
         self.isDirty = isDirty
+        self.discardTitle = discardTitle
+        self.discardMessage = discardMessage
         self.content = content
     }
 
@@ -143,13 +149,17 @@ struct DayruleSheet<Content: View>: View {
                 // iOS 26 hides `.cancel` on confirmationDialogs; an alert keeps
                 // Keep Editing visible beside Discard Changes.
                 .alert(
-                    "Discard changes?",
+                    discardTitle,
                     isPresented: $confirmingDiscard
                 ) {
                     Button("Keep Editing", role: .cancel) {}
                         .accessibilityIdentifier("sheet.discard.keepEditing")
                     Button("Discard Changes", role: .destructive) { dismiss() }
                         .accessibilityIdentifier("sheet.discard.confirm")
+                } message: {
+                    if let discardMessage {
+                        Text(discardMessage)
+                    }
                 }
         }
         .tint(colors.accent)

@@ -149,11 +149,16 @@ struct DayruleTodoRow: View {
                         subtitleText(subtitle, colors: colors)
                     }
                     if let checklist = model.checklist {
-                        Text("\(checklist.done) of \(checklist.total)")
-                            .dayruleMeta()
-                            .monospacedDigit()
-                            .foregroundStyle(colors.textSecondary)
-                            .contentTransition(.numericText(value: Double(checklist.done)))
+                        HStack(spacing: Tokens.Space.xs) {
+                            Image(systemName: "checklist")
+                                .imageScale(.small)
+                                .accessibilityHidden(true)
+                            Text("\(checklist.done) of \(checklist.total)")
+                                .monospacedDigit()
+                                .contentTransition(.numericText(value: Double(checklist.done)))
+                        }
+                        .dayruleMeta()
+                        .foregroundStyle(colors.textSecondary)
                     }
                     if dynamicTypeSize.isAccessibilitySize, let chip = model.chip {
                         chipButton(chip, colors: colors)
@@ -263,7 +268,8 @@ struct DayruleTodoRow: View {
 
     private func chipChrome(_ chip: TodoRowModel.Chip, colors: DayruleColors) -> some View {
         // Explicit icon + text: a `Label` in a row button can collapse to its icon.
-        // Icon + label already differ overdue (exclamation) vs late (clock) without colour.
+        // Deadline red is reserved for a missed deadline. A late When keeps
+        // the clock and “late” wording in secondary ink.
         HStack(spacing: Tokens.Space.xs) {
             Image(systemName: chip.systemImage)
                 .imageScale(.small)

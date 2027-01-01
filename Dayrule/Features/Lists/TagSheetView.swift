@@ -229,6 +229,7 @@ struct TagSheetView: View {
     }
 
     private func save() {
+        let before = model.entities
         do {
             try model.store.run("Tags") { d, env in
                 var tagIds = selected
@@ -242,10 +243,17 @@ struct TagSheetView: View {
                     .map(\.id)
                 Commands.setTags(d, env, ids: ids, tagIds: ordered)
             }
+            guard model.entities != before else {
+                dismiss()
+                return
+            }
             model.noteEntitiesChanged()
+            model.feedbackSelection(source: "tags")
             dismiss()
         } catch {
             errorText = error.localizedDescription
+            AccessibilityNotification.Announcement(error.localizedDescription).post()
+            model.feedbackFailed(error.localizedDescription, source: "tags")
         }
     }
 }

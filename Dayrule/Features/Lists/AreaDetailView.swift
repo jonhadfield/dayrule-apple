@@ -112,14 +112,18 @@ struct AreaDetailView: View {
         .contentMargins(.horizontal, readingMargin, for: .scrollContent)
         #endif
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if view != nil {
-                PinnedPaperAddBar(
-                    title: orgDrafts.areaTitleBinding(for: areaId),
-                    colors: colors,
-                    fieldIdentifier: "area.addField",
-                    buttonIdentifier: "area.addButton"
-                ) { _, when in
-                    addTodo(draft: orgDrafts.areaTitleBinding(for: areaId), when: when)
+            ListBottomChrome(model: model) {
+                if view != nil {
+                    PinnedPaperAddBar(
+                        title: orgDrafts.areaTitleBinding(for: areaId),
+                        colors: colors,
+                        fieldIdentifier: "area.addField",
+                        buttonIdentifier: "area.addButton",
+                        onSubmit: { _, when in
+                            addTodo(draft: orgDrafts.areaTitleBinding(for: areaId), when: when)
+                        },
+                        onWhenChipChange: { model.feedbackSelection(source: "addChip") }
+                    )
                 }
             }
         }
@@ -366,6 +370,7 @@ struct AreaDetailView: View {
                 Label("Trash", systemImage: "trash")
             }
         }
+        .dayrulePaperListRowFill(colors: colors)
     }
 
     private func convertTodoToProject(_ id: ID, title: String) {
@@ -377,7 +382,7 @@ struct AreaDetailView: View {
             model.undoNotice("Converted \(title) to a project")
             onOpenProject(project.id)
         } catch {
-            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
+            model.postUserError(error.localizedDescription)
         }
     }
 
@@ -422,11 +427,8 @@ struct AreaDetailView: View {
             draft.wrappedValue = ""
             model.noteEntitiesChanged()
             model.feedbackAdd()
-            if chip != nil {
-                model.bumpHaptic(\.chip)
-            }
         } catch {
-            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
+            model.postUserError(error.localizedDescription)
         }
     }
 
@@ -438,14 +440,16 @@ struct AreaDetailView: View {
             model.noteEntitiesChanged()
             onOpenProject(project.id)
         } catch {
-            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
+            model.postUserError(error.localizedDescription)
         }
     }
 
     private func trashArea(title: String) {
+        let before = model.entities
         model.store.run("Trash Area") { d, env in
             Commands.trashItems(d, env, ids: [areaId])
         }
+        guard model.entities != before else { return }
         model.noteEntitiesChanged()
         model.feedbackTrash()
         model.undoNotice("Moved \(title) to Trash")
@@ -455,16 +459,20 @@ struct AreaDetailView: View {
     private func toggleComplete(_ id: ID, title: String) {
         let open = model.entities.todos[id]?.status == .open
         let status: Status = open ? .completed : .open
+        let before = model.entities
         model.store.run(status == .completed ? "Complete" : "Reopen") { d, env in
             Commands.setStatus(d, env, ids: [id], status: status)
         }
+        guard model.entities != before else { return }
         if status == .completed {
             model.linger.hold(id)
             model.noteEntitiesChanged()
+            model.feedbackCompleted(list: nil, openBefore: 0)
             model.undoNotice("Completed \(title)")
         } else {
             model.linger.release(id)
             model.noteEntitiesChanged()
+            model.feedbackReopen()
         }
     }
 
@@ -478,9 +486,11 @@ struct AreaDetailView: View {
     }
 
     private func trash(_ id: ID, title: String) {
+        let before = model.entities
         model.store.run("Trash") { d, env in
             Commands.trashItems(d, env, ids: [id])
         }
+        guard model.entities != before else { return }
         model.noteEntitiesChanged()
         model.feedbackTrash()
         model.undoNotice("Moved \(title) to Trash")

@@ -16,9 +16,12 @@ struct PinnedPaperAddBar: View {
     var buttonIdentifier: String = "list.addButton"
     /// `when` is set when a chip was chosen (or tapped with a title).
     var onSubmit: (_ title: String, _ when: AddWhenChoice?) -> Void
+    /// Fired when a chip choice changes without submitting Add.
+    var onWhenChipChange: (() -> Void)? = nil
 
     @FocusState private var focused: Bool
     @State private var pendingWhen: AddWhenChoice?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var canAdd: Bool {
         !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -31,10 +34,14 @@ struct PinnedPaperAddBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if showWhenChips {
-                AddWhenChips(colors: colors, selected: pendingWhen) { choice in
+                AddWhenChips(
+                    colors: colors,
+                    selected: pendingWhen,
+                    submitsImmediately: canAdd
+                ) { choice in
                     selectWhen(choice)
                 }
-                .transition(.opacity.combined(with: .move(edge: .bottom)))
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
             }
 
             PaperAddRow(
@@ -67,6 +74,11 @@ struct PinnedPaperAddBar: View {
             focused = true
         }
         .onChange(of: focused) { _, isFocused in
+            #if os(macOS)
+            if isFocused {
+                MacSidebarFocus.yieldToAdd()
+            }
+            #endif
             if !isFocused, !canAdd {
                 pendingWhen = nil
             }
@@ -78,7 +90,11 @@ struct PinnedPaperAddBar: View {
             submit(when: choice)
             return
         }
-        pendingWhen = pendingWhen == choice ? nil : choice
+        let next = pendingWhen == choice ? nil : choice
+        if next != pendingWhen {
+            onWhenChipChange?()
+        }
+        pendingWhen = next
         focused = true
     }
 

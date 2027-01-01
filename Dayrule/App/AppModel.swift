@@ -188,12 +188,13 @@ final class AppModel {
     func undoLast() {
         guard store.undo() != nil else { return }
         noteEntitiesChanged()
-        DayruleSound.play(.undo)
+        emitFeedback(source: "undo", haptic: .light)
     }
 
     func redoLast() {
         guard store.redo() != nil else { return }
         noteEntitiesChanged()
+        emitFeedback(source: "redo", haptic: .light)
     }
 
     /// Mac menu bar → list shell (PLAN §6.6). Consumed by `ListsBrowserView`.
@@ -253,67 +254,139 @@ final class AppModel {
         pendingFocusAdd = PendingFocusAdd(target: target, when: when)
     }
 
-    /// iOS haptic pulses beyond completion / tab selection (PLAN §6.4 / decision 38).
-    /// Counters change so `.sensoryFeedback` can fire repeatedly for the same kind.
+    /// iOS haptic pulses. Counters change so `.sensoryFeedback` can fire repeatedly.
     struct HapticTicks: Equatable {
         var add = 0
         var trash = 0
-        var unlock = 0
         var chip = 0
         var error = 0
+        var complete = 0
+        var allClear = 0
+        var undo = 0
+        var reorder = 0
     }
 
     var haptics = HapticTicks()
+    /// Injected in tests so commands can assert cue, source and count.
+    var feedbackSink: any FeedbackSink
+    /// Source of the unresolved validation or sync failure. Never the typed text.
+    private var lastUserErrorSource: String?
+    /// Set while Sync now / pull to refresh is waiting, so a failure can pulse once.
+    private var reportExplicitSyncFailure = false
 
     func bumpHaptic(_ keyPath: WritableKeyPath<HapticTicks, Int>) {
         guard DeviceFeedbackPrefs.hapticsEnabled else { return }
         haptics[keyPath: keyPath] += 1
     }
 
-    /// Soft add cue (haptic + sound). Prefer over bare `bumpHaptic(\.add)`.
+    func pulseHaptic(_ haptic: FeedbackEvent.Haptic, source: String) {
+        switch haptic {
+        case .light:
+            switch source {
+            case "complete", "completeSelection", "dropComplete", "completeProject":
+                bumpHaptic(\.complete)
+            case "undo", "redo", "restore": bumpHaptic(\.undo)
+            case "reorder": bumpHaptic(\.reorder)
+            default: bumpHaptic(\.add)
+            }
+        case .medium: bumpHaptic(\.trash)
+        case .selection: bumpHaptic(\.chip)
+        case .success: bumpHaptic(\.allClear)
+        case .error: bumpHaptic(\.error)
+        }
+    }
+
+    func emitFeedback(
+        source: String,
+        sound: FeedbackEvent.Sound? = nil,
+        haptic: FeedbackEvent.Haptic? = nil
+    ) {
+        guard sound != nil || haptic != nil else { return }
+        feedbackSink.emit(FeedbackEvent(source: source, sound: sound, haptic: haptic))
+    }
+
+    /// Soft add cue: light impact, no sound. Prefer over bare `bumpHaptic(\.add)`.
     func feedbackAdd() {
-        bumpHaptic(\.add)
-        DayruleSound.play(.add)
+        lastUserErrorSource = nil
+        emitFeedback(source: "add", haptic: .light)
     }
 
-    /// Soft trash cue (haptic + sound). Prefer over bare `bumpHaptic(\.trash)`.
+    /// Soft trash cue: medium impact, no sound.
     func feedbackTrash() {
-        bumpHaptic(\.trash)
-        DayruleSound.play(.trash)
+        lastUserErrorSource = nil
+        emitFeedback(source: "trash", haptic: .medium)
     }
 
-    /// Arm all-clear when completing would empty the list; call before the store write.
-    func armAllClearIfCompletingEmpties(_ list: ListName, id: ID) {
-        armAllClearIfCompletingEmpties(list, ids: [id])
+    func feedbackSelection(source: String) {
+        lastUserErrorSource = nil
+        emitFeedback(source: source, haptic: .selection)
     }
 
-    func armAllClearIfCompletingEmpties(_ list: ListName, ids: some Collection<ID>) {
-        let completing = Set(ids)
-        guard !completing.isEmpty else { return }
-        let open = Set(openIds(in: list))
-        guard !open.isEmpty, open.isSubset(of: completing) else { return }
-        DayruleSound.armAllClear()
+    func feedbackReopen() {
+        lastUserErrorSource = nil
+        emitFeedback(source: "reopen", haptic: .selection)
     }
 
-    private func openIds(in list: ListName) -> [ID] {
+    func feedbackRestore() {
+        lastUserErrorSource = nil
+        emitFeedback(source: "restore", haptic: .light)
+    }
+
+    func feedbackReorder() {
+        lastUserErrorSource = nil
+        emitFeedback(source: "reorder", haptic: .light)
+    }
+
+    func feedbackTabChange() {
+        lastUserErrorSource = nil
+        emitFeedback(source: "tab", haptic: .selection)
+    }
+
+    /// One error pulse for an explicit failure. Repeats of the same unresolved
+    /// source stay quiet until that attempt is resolved.
+    func feedbackFailed(_ message: String, source: String = "action") {
+        guard lastUserErrorSource != source else { return }
+        lastUserErrorSource = source
+        emitFeedback(source: source, haptic: .error)
+    }
+
+    /// Clears suppression for one field after it changes, dismisses, or succeeds.
+    func resolveValidationError(source: String) {
+        guard lastUserErrorSource == source else { return }
+        lastUserErrorSource = nil
+    }
+
+    /// Visible error plus one pulse. Automatic notices use `notices.post` alone.
+    func postUserError(_ message: String, source: String = "action") {
+        notices.post(Notice(kind: .error, message: message))
+        feedbackFailed(message, source: source)
+    }
+
+    /// Open Today / Inbox count after a local completion. Linger is ignored
+    /// because completed rows are no longer open.
+    func openWorkCount(in list: ListName) -> Int {
         let ctx = Lists.Context(today: When.toLocalDate(Date()), keepVisible: nil)
         switch list {
-        case .inbox:
-            return Lists.inbox(entities, ctx).map(\.id)
-        case .today:
-            return Lists.today(entities, ctx).map(\.id)
-        case .scheduled:
-            let scheduled = Lists.scheduled(entities, ctx)
-            return scheduled.days.flatMap(\.items).map(\.id)
-                + scheduled.months.flatMap(\.items).map(\.id)
-                + scheduled.waiting.map(\.id)
-        case .backlog:
-            return Lists.backlog(entities, ctx).flatMap(\.todos).map(\.id)
-        case .notNow:
-            let notNow = Lists.notNow(entities, ctx)
-            return notNow.projects.map(\.id) + notNow.todos.map(\.id)
-        case .done, .trash:
-            return []
+        case .inbox: return Lists.openInboxCount(entities, ctx)
+        case .today: return Lists.openTodayCount(entities, ctx)
+        default: return 0
+        }
+    }
+
+    func isOpenItem(_ id: ID) -> Bool {
+        entities.todos[id]?.status == .open || entities.projects[id]?.status == .open
+    }
+
+    /// Call after a local completion write. One cue for the whole command.
+    func feedbackCompleted(list: ListName?, openBefore: Int, source: String = "complete") {
+        lastUserErrorSource = nil
+        let milestone = (list == .today || list == .inbox)
+            && openBefore > 0
+            && openWorkCount(in: list!) == 0
+        if milestone {
+            emitFeedback(source: source, sound: .allClear, haptic: .success)
+        } else {
+            emitFeedback(source: source, sound: .complete, haptic: .light)
         }
     }
 
@@ -426,6 +499,8 @@ final class AppModel {
     #endif
 
     init() {
+        let live = LiveFeedbackSink()
+        feedbackSink = live
         let defaultAPI = APIConfig.defaultBaseURLString
         apiBaseURLString = APIConfig.hasLaunchOverride ? defaultAPI : ""
         api = APIClient(
@@ -444,6 +519,7 @@ final class AppModel {
                 Task { await api.setToken(token) }
             }
         }
+        live.model = self
         store.onChanges = { [weak self] changes, source in
             await self?.persist(changes, source: source)
         }
@@ -675,11 +751,28 @@ final class AppModel {
     /// Settings → Sync now: flush local writes, then pull/push (do not re-hydrate).
     /// If a pass is already running, waits for it so `.refreshable` tracks real work.
     func syncNow() async {
+        reportExplicitSyncFailure = true
+        defer {
+            if reportExplicitSyncFailure {
+                reportExplicitSyncFailure = false
+                reportExplicitSyncOutcome()
+            }
+        }
         guard syncInFlight else {
             await runSync()
             return
         }
         await withCheckedContinuation { syncWaiters.append($0) }
+    }
+
+    private func reportExplicitSyncOutcome() {
+        switch syncStatus {
+        case .offline, .blocked, .needsUpdate:
+            AccessibilityNotification.Announcement(syncStatus.label).post()
+            feedbackFailed(syncStatus.label, source: "sync")
+        default:
+            lastUserErrorSource = nil
+        }
     }
 
     /// While unlocked and the AK is in memory (PLAN §10.3). Mac `scenePhase` is
@@ -793,19 +886,7 @@ final class AppModel {
     /// Avoid no-op `@Observable` writes that invalidate list chrome every poll.
     private func setSyncStatus(_ next: SyncStatus) {
         guard syncStatus != next else { return }
-        let previous = syncStatus
         syncStatus = next
-        switch (previous, next) {
-        case (.syncing, .synced):
-            DayruleSound.play(.syncOk)
-        case (_, .offline), (_, .blocked), (_, .needsUpdate):
-            // Only cue when leaving an in-flight sync (not on quiet re-asserts).
-            if previous == .syncing {
-                DayruleSound.play(.syncFail)
-            }
-        default:
-            break
-        }
     }
 
     private func setSyncError(_ message: String?) {
@@ -819,7 +900,6 @@ final class AppModel {
         let ok = await refreshVault()
         if ok {
             phase = .unlocked
-            bumpHaptic(\.unlock)
             bumpIdle()
             startSyncPoll()
             ingestShareInboxIfNeeded()
@@ -1433,6 +1513,10 @@ final class AppModel {
         entitiesDidChange(animation: nil)
     }
 
+    func testingReportExplicitSyncOutcome() {
+        reportExplicitSyncOutcome()
+    }
+
     /// Settings hold/flush (decision 59): whether a list refresh is deferred.
     var testingListRefreshPending: Bool { listRefreshPending }
 
@@ -1599,7 +1683,6 @@ final class AppModel {
                 }
             }
             noteEntitiesChanged()
-            feedbackAdd()
             undoNotice(
                 titles.count == 1 ? "Added shared to-do" : "Added \(titles.count) shared to-dos"
             )

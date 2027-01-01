@@ -82,6 +82,11 @@ struct MacListHideSystemSeparators: NSViewRepresentable {
             if table.selectionHighlightStyle != .none {
                 table.selectionHighlightStyle = .none
             }
+            if scrollFill == nil {
+                MainActor.assumeIsolated {
+                    MacSidebarFocus.register(table)
+                }
+            }
             guard let fill = scrollFill, let scroll = table.enclosingScrollView else { return }
             DayrulePaperScroller.install(on: scroll, paperFill: fill)
         }
@@ -165,6 +170,50 @@ final class DayrulePaperScroller: NSScroller {
             blue: rgb.blueComponent + (1 - rgb.blueComponent) * lift,
             alpha: 0.58
         )
+    }
+}
+
+/// Give the sidebar table keyboard focus after a row is chosen.
+///
+/// List rows use a tap gesture so a project can own the highlight without
+/// `List(selection:)` writing the previous list back. That tap does not
+/// always make the table first responder, so arrow keys stop moving after a
+/// sheet or a project. Claim the sidebar table only from those row actions,
+/// never while Add is being typed.
+@MainActor
+enum MacSidebarFocus {
+    private static weak var table: NSTableView?
+    private static var claimGeneration = 0
+
+    static func register(_ table: NSTableView) {
+        self.table = table
+    }
+
+    /// Drop any sidebar claim scheduled before Add asked for focus.
+    static func yieldToAdd() {
+        claimGeneration &+= 1
+    }
+
+    static func claim() {
+        let generation = claimGeneration
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                claimNow(generation: generation)
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            MainActor.assumeIsolated {
+                claimNow(generation: generation)
+            }
+        }
+    }
+
+    private static func claimNow(generation: Int) {
+        guard generation == claimGeneration else { return }
+        guard let table, table.window != nil, table.acceptsFirstResponder else { return }
+        guard let window = table.window else { return }
+        if window.firstResponder === table { return }
+        _ = window.makeFirstResponder(table)
     }
 }
 

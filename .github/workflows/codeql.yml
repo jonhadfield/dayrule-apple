@@ -78,12 +78,13 @@ jobs:
 
       # Source checkouts only — do not restore DerivedData into the tracer.
       - name: Restore Swift packages
+        id: restore-spm
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: |
             .spm
             ~/Library/Caches/org.swift.swiftpm
-          key: codeql-spm-xcode16.4-${{ hashFiles('Dayrule.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
+          key: codeql-spm-xcode16.4-${{ hashFiles('Dayrule.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
           restore-keys: |
             codeql-spm-xcode16.4-${{ hashFiles('Dayrule.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
 
@@ -122,16 +123,18 @@ jobs:
             -skipPackageUpdates \
             ARCHS=arm64 \
             ONLY_ACTIVE_ARCH=YES \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            ENABLE_PREVIEWS=NO \
             CODE_SIGNING_ALLOWED=NO
 
       - name: Save Swift packages
-        if: success()
+        if: success() && steps.restore-spm.outputs.cache-hit != 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: |
             .spm
             ~/Library/Caches/org.swift.swiftpm
-          key: codeql-spm-xcode16.4-${{ hashFiles('Dayrule.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
+          key: codeql-spm-xcode16.4-${{ hashFiles('Dayrule.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
 
       - name: Perform CodeQL analysis
         uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3

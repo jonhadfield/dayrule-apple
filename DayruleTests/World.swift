@@ -151,4 +151,33 @@ final class World {
     func setTodayOrder(_ id: ID, _ key: OrderKey) {
         e.todos[id]?.todayOrder = key
     }
+
+    /// Clone `seed` into `count` to-dos with unique IDs and order keys.
+    /// `projectIds` is cycled when non-empty; pass `[nil]` for loose items.
+    @discardableResult
+    func addClonedTodos(
+        count: Int,
+        seed: Todo,
+        projectIds: [ID?] = [nil]
+    ) -> [Todo] {
+        precondition(count >= 0)
+        guard count > 0 else { return [] }
+        let keys = (try? Order.keysBetween(e.todos.values.map(\.order).max(), nil, count))
+            ?? (0..<count).map { _ in (try! Order.keyBetween(nil, nil)) }
+        var created: [Todo] = []
+        created.reserveCapacity(count)
+        for i in 0..<count {
+            var t = seed
+            t.id = nextId("todo")
+            t.order = keys[i]
+            t.title = "\(seed.title) \(i)"
+            if !projectIds.isEmpty {
+                t.projectId = projectIds[i % projectIds.count]
+                if t.projectId != nil { t.areaId = nil }
+            }
+            e.todos[t.id] = t
+            created.append(t)
+        }
+        return created
+    }
 }

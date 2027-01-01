@@ -18,6 +18,8 @@ struct ItemEditorSheet: View {
     @State private var loadedTitle: String = ""
     @State private var loadedNotes: String = ""
     @State private var isTodo = true
+    @State private var checklistError: String?
+    @State private var removedChecklistUndo: ChecklistItem?
     @FocusState private var focus: Field?
 
     private enum Field: Hashable {
@@ -35,7 +37,9 @@ struct ItemEditorSheet: View {
                 isEnabled: !trimmedTitle.isEmpty
             ) { save() },
             size: .tall,
-            isDirty: title != loadedTitle || notes != loadedNotes
+            isDirty: title != loadedTitle || notes != loadedNotes,
+            discardTitle: isTodo ? "Discard title and notes changes?" : "Discard changes?",
+            discardMessage: isTodo ? "Checklist edits are already saved." : nil
         ) {
             ScrollView {
                 editorCard(colors: colors)
@@ -71,7 +75,7 @@ struct ItemEditorSheet: View {
                 prompt: Text("Title").foregroundStyle(colors.textSecondary),
                 axis: .vertical
             )
-            .dayruleRowTitle()
+            .dayruleRowTitle(.medium)
             .lineLimit(1...4)
             .dayruleBareField(colors: colors)
             .focused($focus, equals: .title)
@@ -90,7 +94,7 @@ struct ItemEditorSheet: View {
 
             TextEditor(text: $notes)
                 .dayruleRowTitle()
-                .frame(minHeight: 120)
+                .frame(minHeight: notesMinHeight)
                 .scrollContentBackground(.hidden)
                 .foregroundStyle(colors.text)
                 .focused($focus, equals: .notes)
@@ -141,6 +145,11 @@ struct ItemEditorSheet: View {
     private func checklistSection(colors: DayruleColors) -> some View {
         let items = checklistItems
         VStack(alignment: .leading, spacing: 0) {
+            Text("Checklist changes save immediately")
+                .font(DayruleType.helper)
+                .foregroundStyle(colors.textSecondary)
+                .padding(.top, Tokens.Space.xs)
+                .accessibilityIdentifier("editor.checklist.saveHint")
             if !items.isEmpty {
                 colors.hairline.frame(height: 1)
                     .padding(.top, Tokens.Space.xs)
@@ -152,13 +161,32 @@ struct ItemEditorSheet: View {
             Button {
                 addChecklistItem()
             } label: {
-                Label("Checklist", systemImage: "checklist")
+                Label("Add checklist item", systemImage: "plus")
                     .font(DayruleType.meta)
                     .foregroundStyle(colors.textSecondary)
+                    .frame(minHeight: Tokens.minHit, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .padding(.top, Tokens.Space.s)
             .accessibilityIdentifier("editor.checklist.add")
+            .accessibilityLabel("Add checklist item")
+
+            if let checklistError {
+                Text(checklistError)
+                    .font(DayruleType.error)
+                    .foregroundStyle(colors.deadline)
+                    .padding(.top, Tokens.Space.xs)
+                    .accessibilityIdentifier("editor.checklist.error")
+            }
+            if removedChecklistUndo != nil {
+                Button("Undo remove") {
+                    restoreRemovedChecklist()
+                }
+                .buttonStyle(.dayruleLink)
+                .padding(.top, Tokens.Space.xs)
+                .accessibilityIdentifier("editor.checklist.undoRemove")
+            }
         }
     }
 
@@ -170,9 +198,11 @@ struct ItemEditorSheet: View {
                 Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(item.done ? colors.accent : colors.textSecondary)
                     .imageScale(.medium)
+                    .frame(width: Tokens.minHit, height: Tokens.minHit)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(item.done ? "Mark not done" : "Mark done")
+            .accessibilityLabel(checklistDoneLabel(item))
             .accessibilityIdentifier("editor.checklist.done.\(item.id)")
 
             TextField(
@@ -198,9 +228,11 @@ struct ItemEditorSheet: View {
                 Image(systemName: "xmark")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(colors.textSecondary)
+                    .frame(width: Tokens.minHit, height: Tokens.minHit)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Remove checklist item")
+            .accessibilityLabel(checklistRemoveLabel(item))
             .accessibilityIdentifier("editor.checklist.remove.\(item.id)")
         }
         .padding(.vertical, Tokens.Space.xs)
@@ -214,6 +246,31 @@ struct ItemEditorSheet: View {
 
     private var trimmedTitle: String {
         title.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Empty, unfocused notes shrink when a checklist is present so the items
+    /// sit closer to the title. Focus or existing notes restore the taller field.
+    private var notesMinHeight: CGFloat {
+        let collapsed = isTodo
+            && !checklistItems.isEmpty
+            && notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && focus != .notes
+        return collapsed ? 52 : 120
+    }
+
+    private func checklistItemName(_ item: ChecklistItem) -> String {
+        let title = (model.entities.checklistItems[item.id]?.title ?? item.title)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return title.isEmpty ? "checklist item" : title
+    }
+
+    private func checklistDoneLabel(_ item: ChecklistItem) -> String {
+        let name = checklistItemName(item)
+        return item.done ? "Mark \(name) not done" : "Mark \(name) done"
+    }
+
+    private func checklistRemoveLabel(_ item: ChecklistItem) -> String {
+        "Remove \(checklistItemName(item))"
     }
 
     private func load() {
@@ -250,17 +307,26 @@ struct ItemEditorSheet: View {
                 try Commands.addChecklistItem(d, env, todoId: id, title: "")
             }
             model.noteEntitiesChanged()
+            checklistError = nil
             focus = .checklist(item.id)
         } catch {
-            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
+            showChecklistError(error.localizedDescription)
         }
     }
 
     private func toggleChecklistDone(_ item: ChecklistItem) {
+        guard let current = model.entities.checklistItems[item.id] else { return }
+        let wasDone = current.done
         model.store.run("Checklist") { d, env in
-            Commands.updateChecklistItem(d, env, id: item.id, done: !item.done)
+            Commands.updateChecklistItem(d, env, id: item.id, done: !wasDone)
         }
         model.noteEntitiesChanged()
+        if ChecklistFeedback.shouldPulse(
+            before: wasDone,
+            after: model.entities.checklistItems[item.id]?.done
+        ) {
+            model.feedbackSelection(source: "checklist")
+        }
     }
 
     private func setChecklistTitle(_ itemId: ID, _ title: String) {
@@ -271,10 +337,38 @@ struct ItemEditorSheet: View {
     }
 
     private func removeChecklistItem(_ itemId: ID) {
+        guard let item = model.entities.checklistItems[itemId] else { return }
+        let remaining = checklistItems.filter { $0.id != itemId }
+        let next = remaining.first { Order.compareKeys($0.order, item.order) > 0 } ?? remaining.last
         model.store.run("Checklist") { d, _ in
             Commands.removeChecklistItem(d, id: itemId)
         }
         model.noteEntitiesChanged()
+        let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        removedChecklistUndo = title.isEmpty ? nil : item
+        if let next {
+            focus = .checklist(next.id)
+        } else {
+            focus = nil
+        }
+    }
+
+    private func restoreRemovedChecklist() {
+        guard let item = removedChecklistUndo else { return }
+        model.store.run("Restore checklist") { d, env in
+            var restored = item
+            restored.updatedAt = ISOStamp.format(env.now)
+            d.putChecklistItem(restored)
+        }
+        model.noteEntitiesChanged()
+        removedChecklistUndo = nil
+        focus = .checklist(item.id)
+    }
+
+    private func showChecklistError(_ message: String) {
+        checklistError = message
+        AccessibilityNotification.Announcement(message).post()
+        model.feedbackFailed(message, source: "checklist")
     }
 
     #if DEBUG && os(macOS)

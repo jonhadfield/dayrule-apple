@@ -71,22 +71,72 @@ struct ProjectDetailView: View {
                 )
 
                 let loosePeers = view.todos.map(\.id)
+                #if os(iOS)
+                #if compiler(>=6.4)
+                if #available(iOS 27.0, *) {
+                    ForEach(view.todos, id: \.id) { todo in
+                        reorderableTodoRow(todo, ctx: ctx, colors: colors, peers: loosePeers)
+                    }
+                    .reorderable(collectionID: Self.looseReorderCollection)
+                } else {
+                    ForEach(view.todos, id: \.id) { todo in
+                        reorderableTodoRow(todo, ctx: ctx, colors: colors, peers: loosePeers)
+                    }
+                    .onMove { source, destination in
+                        moveTodos(peers: loosePeers, source: source, destination: destination)
+                    }
+                }
+                #else
                 ForEach(view.todos, id: \.id) { todo in
                     reorderableTodoRow(todo, ctx: ctx, colors: colors, peers: loosePeers)
                 }
                 .onMove { source, destination in
                     moveTodos(peers: loosePeers, source: source, destination: destination)
                 }
+                #endif
+                #else
+                ForEach(view.todos, id: \.id) { todo in
+                    reorderableTodoRow(todo, ctx: ctx, colors: colors, peers: loosePeers)
+                }
+                .onMove { source, destination in
+                    moveTodos(peers: loosePeers, source: source, destination: destination)
+                }
+                #endif
 
                 ForEach(view.headings, id: \.heading.id) { group in
                     let peers = group.todos.map(\.id)
                     Section {
+                        #if os(iOS)
+                        #if compiler(>=6.4)
+                        if #available(iOS 27.0, *) {
+                            ForEach(group.todos, id: \.id) { todo in
+                                reorderableTodoRow(todo, ctx: ctx, colors: colors, peers: peers)
+                            }
+                            .reorderable(collectionID: group.heading.id)
+                        } else {
+                            ForEach(group.todos, id: \.id) { todo in
+                                reorderableTodoRow(todo, ctx: ctx, colors: colors, peers: peers)
+                            }
+                            .onMove { source, destination in
+                                moveTodos(peers: peers, source: source, destination: destination)
+                            }
+                        }
+                        #else
                         ForEach(group.todos, id: \.id) { todo in
                             reorderableTodoRow(todo, ctx: ctx, colors: colors, peers: peers)
                         }
                         .onMove { source, destination in
                             moveTodos(peers: peers, source: source, destination: destination)
                         }
+                        #endif
+                        #else
+                        ForEach(group.todos, id: \.id) { todo in
+                            reorderableTodoRow(todo, ctx: ctx, colors: colors, peers: peers)
+                        }
+                        .onMove { source, destination in
+                            moveTodos(peers: peers, source: source, destination: destination)
+                        }
+                        #endif
                         addRow(
                             headingId: group.heading.id,
                             draft: orgDrafts.headingTitleBinding(
@@ -121,6 +171,11 @@ struct ProjectDetailView: View {
             }
         }
         .listStyle(.plain)
+        #if os(iOS)
+        .modifier(IOSProjectReorderAvailability(enabled: true) { sources, collection, before, atEnd in
+            applyProjectReorder(sources: sources, collection: collection, before: before, atEnd: atEnd)
+        })
+        #endif
         .dayrulePaperList(macScrollFill: colors.sidebar)
         .scrollContentBackground(.hidden)
         .background(colors.bg)
@@ -135,17 +190,21 @@ struct ProjectDetailView: View {
         .contentMargins(.horizontal, readingMargin, for: .scrollContent)
         #endif
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if view != nil {
-                PinnedPaperAddBar(
-                    title: orgDrafts.projectTitleBinding(for: projectId),
-                    colors: colors,
-                    fieldIdentifier: "project.addField",
-                    buttonIdentifier: "project.addButton"
-                ) { _, when in
-                    addTodo(
-                        headingId: nil,
-                        draft: orgDrafts.projectTitleBinding(for: projectId),
-                        when: when
+            ListBottomChrome(model: model) {
+                if view != nil {
+                    PinnedPaperAddBar(
+                        title: orgDrafts.projectTitleBinding(for: projectId),
+                        colors: colors,
+                        fieldIdentifier: "project.addField",
+                        buttonIdentifier: "project.addButton",
+                        onSubmit: { _, when in
+                            addTodo(
+                                headingId: nil,
+                                draft: orgDrafts.projectTitleBinding(for: projectId),
+                                when: when
+                            )
+                        },
+                        onWhenChipChange: { model.feedbackSelection(source: "addChip") }
                     )
                 }
             }
@@ -474,17 +533,28 @@ struct ProjectDetailView: View {
                 .padding(.leading, overviewMarkColumnPad)
 
                 if progress.total > 0 {
-                    HStack(alignment: .center, spacing: Tokens.Space.m) {
-                        overviewProgressBar(progress, colors: colors)
-                        Text("\(progress.done) of \(progress.total)")
-                            .dayruleMeta()
-                            .monospacedDigit()
-                            .foregroundStyle(colors.textSecondary)
-                            .contentTransition(.numericText(value: Double(progress.done)))
+                    let countLabel = "\(progress.done) of \(progress.total) to-dos done"
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .center, spacing: Tokens.Space.m) {
+                            Text(countLabel)
+                                .dayruleMeta()
+                                .monospacedDigit()
+                                .foregroundStyle(colors.textSecondary)
+                                .contentTransition(.numericText(value: Double(progress.done)))
+                            overviewProgressBar(progress, colors: colors)
+                        }
+                        VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+                            Text(countLabel)
+                                .dayruleMeta()
+                                .monospacedDigit()
+                                .foregroundStyle(colors.textSecondary)
+                                .contentTransition(.numericText(value: Double(progress.done)))
+                            overviewProgressBar(progress, colors: colors)
+                        }
                     }
                     .padding(.leading, overviewTitleColumnPad)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(progress.done) of \(progress.total) to-dos done")
+                    .accessibilityLabel(countLabel)
                     .accessibilityIdentifier("project.progress")
                 }
             }
@@ -547,7 +617,7 @@ struct ProjectDetailView: View {
             }
             .dayruleMeta()
             .foregroundStyle(isOverdue ? colors.deadline : colors.textSecondary)
-            .lineLimit(1)
+            .lineLimit(2)
             .padding(.vertical, Tokens.Space.xs)
             .padding(.trailing, Tokens.Space.s)
             .frame(minHeight: 24)
@@ -555,7 +625,7 @@ struct ProjectDetailView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .frame(height: 24)
+        .frame(minHeight: 24)
         .accessibilityLabel(label)
         .accessibilityInputLabels({
             let short = label.split(separator: ":").first.map(String.init) ?? label
@@ -596,6 +666,34 @@ struct ProjectDetailView: View {
         colors: DayruleColors,
         peers: [ID]
     ) -> some View {
+        #if os(iOS)
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, *) {
+            todoRow(todo, ctx: ctx, colors: colors, peers: peers)
+                .draggable(todo.id) {
+                    Text(todo.title.isEmpty ? "Untitled" : todo.title)
+                        .dayruleRowTitle()
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(colors.bg)
+                        .overlay(Rectangle().strokeBorder(colors.hairline, lineWidth: 1))
+                }
+                .dropDestination(for: String.self) { items, _ in
+                    guard let from = items.first else { return false }
+                    return dropTodo(dragging: from, onto: todo.id, peers: peers)
+                }
+                .dayrulePaperListRowFill(colors: colors)
+        } else {
+            todoRow(todo, ctx: ctx, colors: colors, peers: peers)
+                .itemProvider { NSItemProvider(object: todo.id as NSString) }
+                .dayrulePaperListRowFill(colors: colors)
+        }
+        #else
+        todoRow(todo, ctx: ctx, colors: colors, peers: peers)
+            .itemProvider { NSItemProvider(object: todo.id as NSString) }
+            .dayrulePaperListRowFill(colors: colors)
+        #endif
+        #else
         todoRow(todo, ctx: ctx, colors: colors, peers: peers)
             .draggable(todo.id) {
                 Text(todo.title.isEmpty ? "Untitled" : todo.title)
@@ -609,6 +707,8 @@ struct ProjectDetailView: View {
                 guard let from = items.first else { return false }
                 return dropTodo(dragging: from, onto: todo.id, peers: peers)
             }
+            .dayrulePaperListRowFill(colors: colors)
+        #endif
     }
 
     private func todoRow(
@@ -625,9 +725,10 @@ struct ProjectDetailView: View {
             RowAction(name: "Move…") { presentMove(ids: [todo.id]) },
             RowAction(name: "Repeat…") { presentRepeat(todoId: todo.id) },
             RowAction(name: "Reminder…") { presentReminder(todoId: todo.id) },
-            RowAction(name: "Move up") { moveTodo(todo.id, dir: -1, peers: peers) },
-            RowAction(name: "Move down") { moveTodo(todo.id, dir: 1, peers: peers) },
         ]
+        actions += ListReorder.moveActions(id: todo.id, peers: { peersForTodo(todo.id) }) { before, after in
+            applyTodoReorder(id: todo.id, before: before, after: after, acknowledge: true)
+        }
         if peers.count > 1 {
             actions += [
                 RowAction(name: "Send to top") { sendTodo(todo.id, to: .top, peers: peers) },
@@ -715,6 +816,7 @@ struct ProjectDetailView: View {
                 Label("Trash", systemImage: "trash")
             }
         }
+        .dayrulePaperListRowFill(colors: colors)
     }
 
     private func convertTodoToProject(_ id: ID, title: String) {
@@ -726,7 +828,7 @@ struct ProjectDetailView: View {
             model.undoNotice("Converted \(title) to a project")
             onOpenProject?(project.id)
         } catch {
-            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
+            model.postUserError(error.localizedDescription)
         }
     }
 
@@ -761,6 +863,60 @@ struct ProjectDetailView: View {
 
     // MARK: - Reorder
 
+    private static let looseReorderCollection = "loose"
+
+    #if os(iOS)
+    private struct IOSProjectReorderAvailability: ViewModifier {
+        var enabled: Bool
+        var move: (_ sources: [ID], _ collection: String, _ before: ID?, _ atEnd: Bool) -> Void
+
+        func body(content: Content) -> some View {
+            #if compiler(>=6.4)
+            if #available(iOS 27.0, *) {
+                content.reorderContainer(for: Todo.self, itemID: \.id, in: String.self, isEnabled: enabled) { difference in
+                    switch difference.destination.position {
+                    case .before(let onto):
+                        move(difference.sources, difference.destination.collectionID, onto, false)
+                    case .end:
+                        move(difference.sources, difference.destination.collectionID, nil, true)
+                    }
+                }
+            } else {
+                content
+            }
+            #else
+            content
+            #endif
+        }
+    }
+
+    private func applyProjectReorder(
+        sources: [ID],
+        collection: String,
+        before onto: ID?,
+        atEnd: Bool
+    ) {
+        guard let id = sources.first else { return }
+        let peers = peersForTodo(id)
+        let destinationPeers: [ID]
+        if collection == Self.looseReorderCollection {
+            destinationPeers = Lists.projectView(model.entities, projectId, ctx)?.todos.map(\.id) ?? []
+        } else {
+            destinationPeers = Lists.projectView(model.entities, projectId, ctx)?
+                .headings.first(where: { $0.heading.id == collection })?
+                .todos.map(\.id) ?? []
+        }
+        guard peers.contains(id), destinationPeers.contains(id) else { return }
+        guard let neighbours = ListReorder.neighbours(
+            peers: peers,
+            dragging: id,
+            before: onto,
+            atEnd: atEnd
+        ) else { return }
+        applyTodoReorder(id: id, before: neighbours.before, after: neighbours.after)
+    }
+    #endif
+
     private func peersForTodo(_ id: ID) -> [ID] {
         guard let view = Lists.projectView(model.entities, projectId, ctx) else { return [] }
         if view.todos.contains(where: { $0.id == id }) {
@@ -775,20 +931,7 @@ struct ProjectDetailView: View {
     private func sendTodo(_ id: ID, to edge: ListReorder.ListEdge, peers: [ID]) {
         guard let neighbours = ListReorder.neighbours(peers: peers, id: id, to: edge)
         else { return }
-        applyTodoReorder(id: id, before: neighbours.before, after: neighbours.after)
-    }
-
-    private func moveTodo(_ id: ID, dir: Int, peers: [ID]) {
-        guard let i = peers.firstIndex(of: id) else { return }
-        let destination = i + dir + (dir > 0 ? 1 : 0)
-        guard destination >= 0, destination <= peers.count,
-              let neighbours = ListReorder.neighbours(
-                  peers: peers,
-                  source: IndexSet(integer: i),
-                  destination: destination
-              )
-        else { return }
-        applyTodoReorder(id: neighbours.id, before: neighbours.before, after: neighbours.after)
+        applyTodoReorder(id: id, before: neighbours.before, after: neighbours.after, acknowledge: true)
     }
 
     private func moveTodos(peers: [ID], source: IndexSet, destination: Int) {
@@ -808,7 +951,8 @@ struct ProjectDetailView: View {
         return true
     }
 
-    private func applyTodoReorder(id: ID, before: ID?, after: ID?) {
+    private func applyTodoReorder(id: ID, before: ID?, after: ID?, acknowledge: Bool = false) {
+        let snapshot = model.entities
         do {
             try model.store.run("Reorder") { d, env in
                 try Commands.reorder(
@@ -821,9 +965,13 @@ struct ProjectDetailView: View {
                     after: after
                 )
             }
+            guard model.entities != snapshot else { return }
             model.noteEntitiesChanged()
+            if acknowledge {
+                model.feedbackReorder()
+            }
         } catch {
-            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
+            model.postUserError(error.localizedDescription)
         }
     }
 
@@ -851,11 +999,8 @@ struct ProjectDetailView: View {
             draft.wrappedValue = ""
             model.noteEntitiesChanged()
             model.feedbackAdd()
-            if chip != nil {
-                model.bumpHaptic(\.chip)
-            }
         } catch {
-            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
+            model.postUserError(error.localizedDescription)
         }
     }
 
@@ -869,24 +1014,28 @@ struct ProjectDetailView: View {
             noteA11yRestore(.detailActions)
             headingTarget = EditTarget(id: heading.id)
         } catch {
-            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
+            model.postUserError(error.localizedDescription)
         }
     }
 
     private func toggleComplete(_ id: ID, title: String) {
         let open = model.entities.todos[id]?.status == .open
         let status: Status = open ? .completed : .open
+        let before = model.entities
         model.store.run(status == .completed ? "Complete" : "Reopen") { d, env in
             Commands.setStatus(d, env, ids: [id], status: status)
         }
+        guard model.entities != before else { return }
         if status == .completed {
             // Keep the row for the pop and tick; the notice also announces it (PLAN §6.7).
             model.linger.hold(id)
             model.noteEntitiesChanged()
+            model.feedbackCompleted(list: nil, openBefore: 0)
             model.undoNotice("Completed \(title)")
         } else {
             model.linger.release(id)
             model.noteEntitiesChanged()
+            model.feedbackReopen()
         }
     }
 
@@ -900,18 +1049,22 @@ struct ProjectDetailView: View {
     }
 
     private func trash(_ id: ID, title: String) {
+        let before = model.entities
         model.store.run("Trash") { d, env in
             Commands.trashItems(d, env, ids: [id])
         }
+        guard model.entities != before else { return }
         model.noteEntitiesChanged()
         model.feedbackTrash()
         model.undoNotice("Moved \(title) to Trash")
     }
 
     private func trashProject(title: String) {
+        let before = model.entities
         model.store.run("Trash Project") { d, env in
             Commands.trashItems(d, env, ids: [projectId])
         }
+        guard model.entities != before else { return }
         model.noteEntitiesChanged()
         model.feedbackTrash()
         model.undoNotice("Moved \(title) to Trash")
@@ -921,12 +1074,17 @@ struct ProjectDetailView: View {
     private func toggleProjectComplete(title: String) {
         let open = model.entities.projects[projectId]?.status == .open
         let status: Status = open ? .completed : .open
+        let before = model.entities
         model.store.run(status == .completed ? "Complete Project" : "Reopen Project") { d, env in
             Commands.setStatus(d, env, ids: [projectId], status: status)
         }
+        guard model.entities != before else { return }
         model.noteEntitiesChanged()
         if status == .completed {
+            model.feedbackCompleted(list: nil, openBefore: 0, source: "completeProject")
             model.undoNotice("Completed \(title)")
+        } else {
+            model.feedbackReopen()
         }
     }
 
@@ -950,7 +1108,7 @@ struct ProjectDetailView: View {
             model.noteEntitiesChanged()
             model.undoNotice("Converted \(title) to a to-do")
         } catch {
-            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
+            model.postUserError(error.localizedDescription)
         }
     }
 
@@ -963,7 +1121,7 @@ struct ProjectDetailView: View {
             model.undoNotice("Converted \(title) to a project")
             onOpenProject?(project.id)
         } catch {
-            model.notices.post(Notice(kind: .error, message: error.localizedDescription))
+            model.postUserError(error.localizedDescription)
         }
     }
 }

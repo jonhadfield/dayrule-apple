@@ -53,7 +53,7 @@ struct InkRainEasterEgg: View {
     @MainActor
     private func runSequence() async {
         #if os(iOS)
-        if !reduceMotion {
+        if !reduceMotion, DeviceFeedbackPrefs.hapticsEnabled {
             UIImpactFeedbackGenerator(style: .soft).impactOccurred()
         }
         #endif

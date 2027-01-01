@@ -61,8 +61,6 @@ struct PaperAddRow: View {
                         .foregroundStyle(colors.bg)
                         .frame(width: disc, height: disc)
                         .background(colors.accent, in: Circle())
-                        .opacity(canAdd ? 1 : 0.55)
-                        .animation(Motion.quick, value: canAdd)
                         .frame(width: slot, height: slot)
                         .frame(width: Tokens.minHit, height: Tokens.minHit)
                         .contentShape(Rectangle())
@@ -81,6 +79,8 @@ struct PaperAddRow: View {
                 TextField("", text: $title, prompt: Text("Add").foregroundStyle(colors.textSecondary))
                     .dayruleBareField(colors: colors)
                     .focused(focusBinding)
+                    .frame(maxWidth: .infinity, minHeight: Tokens.minHit, alignment: .leading)
+                    .contentShape(Rectangle())
                     .dayruleClearFieldEditor(isFocused: focusBinding.wrappedValue)
                     // Mac AppKit field editor sits a couple of points past a plain
                     // `Text` in the same HStack — nudge so "Add" shares the to-do
@@ -125,9 +125,12 @@ struct PaperAddRow: View {
 
 /// Press feedback for the Add disc: a slight shrink, no tint change.
 private struct AddDiscButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.92 : 1)
-            .animation(Motion.quick, value: configuration.isPressed)
+            .scaleEffect(!reduceMotion && configuration.isPressed ? 0.92 : 1)
+            .opacity(reduceMotion && configuration.isPressed ? 0.72 : 1)
+            .animation(reduceMotion ? Motion.fade : Motion.quick, value: configuration.isPressed)
     }
 }

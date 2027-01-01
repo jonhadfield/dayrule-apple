@@ -30,6 +30,55 @@ enum ListReorder {
         )
     }
 
+    /// Equatable rows can retain their actions across reorders. Resolve the
+    /// current list or heading when VoiceOver invokes the action.
+    @MainActor
+    static func moveActions(
+        id: ID,
+        peers: @escaping () -> [ID],
+        apply: @escaping (_ before: ID?, _ after: ID?) -> Void
+    ) -> [RowAction] {
+        func move(by offset: Int) {
+            let current = peers()
+            guard let index = current.firstIndex(of: id),
+                  current.indices.contains(index + offset),
+                  let next = neighbours(peers: current, dragging: id, onto: current[index + offset])
+            else { return }
+            apply(next.before, next.after)
+        }
+        return [
+            RowAction(name: "Move up") { move(by: -1) },
+            RowAction(name: "Move down") { move(by: 1) },
+        ]
+    }
+
+    /// Neighbours after moving `id` to a reorder destination in `peers`.
+    /// `before` is the item that should follow `id`; `atEnd` sends `id` last.
+    static func neighbours(
+        peers: [ID],
+        dragging id: ID,
+        before onto: ID?,
+        atEnd: Bool
+    ) -> (before: ID?, after: ID?)? {
+        guard let from = peers.firstIndex(of: id) else { return nil }
+        let to: Int
+        if atEnd {
+            to = peers.count
+        } else if let onto, let index = peers.firstIndex(of: onto) {
+            guard id != onto else { return nil }
+            // Native `.before` uses the original array. `arrayMove` inserts after removal.
+            to = from < index ? index - 1 : index
+        } else {
+            return nil
+        }
+        let moved = arrayMove(peers, from: from, to: to)
+        guard moved != peers, let i = moved.firstIndex(of: id) else { return nil }
+        return (
+            before: i > 0 ? moved[i - 1] : nil,
+            after: i + 1 < moved.count ? moved[i + 1] : nil
+        )
+    }
+
     /// Neighbours after a SwiftUI `onMove` of one index in `peers`.
     static func neighbours(
         peers: [ID],
