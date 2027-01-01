@@ -304,6 +304,98 @@ struct ListsTests {
         w.todo(start: .ready, startDate: "2026-10-12")
         w.todo(start: .ready, startDate: "2026-10-04") // Today — not Scheduled
         #expect(Lists.scheduledOpenCount(w.e, ctx) == 2)
+        #expect(Lists.scheduledOpenCount(w.e, ctx) == displayedScheduledCount(w.e, ctx))
+    }
+
+    @Test("count-only selectors match the displayed list membership")
+    func countOnlySelectorsMatchDisplayedLists() {
+        let w = World()
+        let kitchen = w.project(title: "Kitchen", startDate: "2026-10-04")
+        w.todo() // Inbox
+        w.todo(start: .ready, startDate: "2026-10-04")
+        w.todo(start: .ready, deadline: "2026-10-01")
+        w.todo(start: .ready, deadline: "2026-10-08")
+        w.todo(start: .ready, startDate: "2026-10-05")
+        w.todo(start: .ready, startDate: "2026-10-12")
+        w.todo(projectId: kitchen.id, start: .inbox) // inherited ready
+        let later = w.project(title: "Later", start: .later)
+        w.todo(projectId: later.id, start: .later, startDate: "2026-10-06")
+        w.todo(start: .later)
+        w.todo(start: .ready)
+        let closed = w.project(title: "Closed", status: .completed, completedAt: "2026-10-03T10:00:00.000Z")
+        w.todo(projectId: closed.id, start: .ready)
+
+        var template = w.todo(title: "Repeat", start: .ready)
+        template.repeat = RepeatRule(
+            freq: .day, every: 1, weekdays: nil, mode: .fixed,
+            anchor: "2026-10-05", next: "2026-10-05", reminderTime: nil
+        )
+        w.e.todos[template.id] = template
+
+        var waiting = w.todo(title: "Waiting", start: .ready)
+        waiting.repeat = RepeatRule(
+            freq: .day, every: 1, weekdays: nil, mode: .afterCompletion,
+            anchor: "2026-10-01", next: nil, reminderTime: nil
+        )
+        w.e.todos[waiting.id] = waiting
+
+        let area = w.area(title: "House", trashedAt: "2026-10-03T00:00:00.000Z")
+        let nested = w.project(title: "Nested", areaId: area.id)
+        w.todo(projectId: nested.id, start: .ready)
+        w.todo(trashedAt: "2026-10-02T00:00:00.000Z")
+
+        let done = w.todo(
+            status: .completed,
+            start: .ready,
+            startDate: "2026-10-04",
+            completedAt: "2026-10-04T10:00:00.000Z"
+        )
+        w.e.settings.moveToDone = .immediately
+
+        assertCountOnlyMatchesDisplayed(w.e, ctx)
+
+        let lingering = Lists.Context(today: ctx.today, keepVisible: [done.id])
+        assertCountOnlyMatchesDisplayed(w.e, lingering)
+        #expect(Lists.doneCount(w.e, lingering) != Lists.doneCount(w.e, ctx))
+        #expect(Lists.openTodayCount(w.e, lingering) == Lists.openTodayCount(w.e, ctx))
+
+        w.e.settings.moveToDone = .daily
+        assertCountOnlyMatchesDisplayed(w.e, ctx)
+        let nextDay = Lists.Context(today: "2026-10-05", keepVisible: nil)
+        assertCountOnlyMatchesDisplayed(w.e, nextDay)
+
+        w.e.settings.moveToDone = .manually
+        w.e.settings.lastMovedToDoneAt = "2026-10-04T11:00:00.000Z"
+        assertCountOnlyMatchesDisplayed(w.e, ctx)
+    }
+
+    private func displayedScheduledCount(_ e: Entities, _ ctx: Lists.Context) -> Int {
+        let scheduled = Lists.scheduled(e, ctx)
+        return scheduled.days.reduce(0) { $0 + $1.items.count }
+            + scheduled.months.reduce(0) { $0 + $1.items.count }
+            + scheduled.waiting.count
+    }
+
+    private func assertCountOnlyMatchesDisplayed(_ e: Entities, _ ctx: Lists.Context) {
+        let scheduled = Lists.scheduled(e, ctx)
+        #expect(Lists.scheduledOpenCount(e, ctx) == displayedScheduledCount(e, ctx))
+        #expect(
+            Lists.scheduledOpenCount(e, ctx)
+                == scheduled.days.flatMap(\.items).count
+                + scheduled.months.flatMap(\.items).count
+                + scheduled.waiting.count
+        )
+        #expect(Lists.backlogOpenCount(e, ctx) == Lists.backlog(e, ctx).reduce(0) { $0 + $1.todos.count })
+        let parked = Lists.notNow(e, ctx)
+        #expect(Lists.notNowCount(e, ctx) == parked.todos.count + parked.projects.count)
+        #expect(Lists.doneCount(e, ctx) == Lists.doneList(e, ctx).reduce(0) { $0 + $1.items.count })
+        let trash = Lists.trash(e)
+        #expect(Lists.trashCount(e) == trash.areas.count + trash.items.count)
+        let counts = Lists.sidebarCounts(e, ctx)
+        #expect(counts.inbox == Lists.inbox(e, ctx).filter { $0.status == .open }.count)
+        let displayedToday = Lists.today(e, ctx).filter { $0.status == .open }
+        #expect(counts.today == displayedToday.count)
+        #expect(counts.overdue == displayedToday.filter { Lists.isOverdue($0, ctx) }.count)
     }
 
     @Test("projectView groups to-dos under headings")

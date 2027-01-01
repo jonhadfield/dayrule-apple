@@ -165,18 +165,20 @@ enum Lists {
         return i.startDate
     }
 
+    private static func isScheduledMember(_ e: Entities, _ i: ListItem, _ ctx: Context) -> Bool {
+        guard i.status == .open, effectiveStart(e, i) != .later else { return false }
+        guard let date = scheduledDate(i), date > ctx.today else { return false }
+        return isTemplate(i) ? !isTrashed(e, i) : isVisible(e, i, ctx)
+    }
+
+    private static func isWaitingRepeat(_ e: Entities, _ t: Todo) -> Bool {
+        guard let r = t.repeat else { return false }
+        return r.next == nil && !isTrashed(e, .todo(t))
+    }
+
     static func scheduled(_ e: Entities, _ ctx: Context) -> ScheduledList {
-        func dated(_ i: ListItem) -> Bool {
-            guard let date = scheduledDate(i) else { return false }
-            return date > ctx.today
-        }
         let scheduled = items(e)
-            .filter { i in
-                i.status == .open
-                    && effectiveStart(e, i) != .later
-                    && dated(i)
-                    && (isTemplate(i) ? !isTrashed(e, i) : isVisible(e, i, ctx))
-            }
+            .filter { isScheduledMember(e, $0, ctx) }
             .sorted {
                 let c = Order.compareKeys(scheduledDate($0) ?? "", scheduledDate($1) ?? "")
                 if c != 0 { return c < 0 }
@@ -201,10 +203,7 @@ enum Lists {
         }
 
         let waiting = e.todos.values
-            .filter { t in
-                guard let r = t.repeat else { return false }
-                return r.next == nil && !isTrashed(e, .todo(t))
-            }
+            .filter { isWaitingRepeat(e, $0) }
             .map(ListItem.todo)
             .sorted(by: byOrder)
 
@@ -232,9 +231,8 @@ enum Lists {
         var groups: [String: Group] = [:]
 
         for t in e.todos.values {
-            guard isAvailable(e, t, ctx) else { continue }
+            guard isBacklogMember(e, t, ctx) else { continue }
             let project = projectOf(e, t)
-            if let project, project.status != .open { continue }
             let area = t.areaId.flatMap { e.areas[$0] }
             let key = project.map { "p:\($0.id)" } ?? area.map { "a:\($0.id)" } ?? "none"
             let container: Container = {
@@ -271,17 +269,23 @@ enum Lists {
         var todos: [Todo]
     }
 
+    private static func isNotNowProject(_ e: Entities, _ p: Project, _ ctx: Context) -> Bool {
+        isVisible(e, .project(p), ctx) && p.start == .later
+    }
+
+    private static func isNotNowTodo(_ e: Entities, _ t: Todo, _ ctx: Context) -> Bool {
+        isVisible(e, .todo(t), ctx)
+            && t.start == .later
+            && projectOf(e, t)?.start != .later
+    }
+
     static func notNow(_ e: Entities, _ ctx: Context) -> NotNowList {
         NotNowList(
             projects: e.projects.values
-                .filter { isVisible(e, .project($0), ctx) && $0.start == .later }
+                .filter { isNotNowProject(e, $0, ctx) }
                 .sorted { byOrder(.project($0), .project($1)) },
             todos: e.todos.values
-                .filter {
-                    isVisible(e, .todo($0), ctx)
-                        && $0.start == .later
-                        && projectOf(e, $0)?.start != .later
-                }
+                .filter { isNotNowTodo(e, $0, ctx) }
                 .sorted { byOrder(.todo($0), .todo($1)) }
         )
     }
@@ -291,9 +295,13 @@ enum Lists {
         var items: [ListItem]
     }
 
+    private static func isDoneMember(_ e: Entities, _ item: ListItem, _ ctx: Context) -> Bool {
+        !isTrashed(e, item) && isInDone(e, item, ctx)
+    }
+
     static func doneList(_ e: Entities, _ ctx: Context) -> [DoneDay] {
         let logged = items(e)
-            .filter { !isTrashed(e, $0) && isInDone(e, $0, ctx) }
+            .filter { isDoneMember(e, $0, ctx) }
             .sorted { Order.compareKeys($1.completedAt ?? "", $0.completedAt ?? "") < 0 }
 
         var days: [DoneDay] = []
@@ -344,12 +352,38 @@ enum Lists {
     }
 
     /// Open items on Scheduled (day buckets + later months + waiting repeats).
-    /// Used by count-only widgets — never titles.
+    /// Used by count-only widgets — never titles. Does not sort or group.
     static func scheduledOpenCount(_ e: Entities, _ ctx: Context) -> Int {
-        let s = scheduled(e, ctx)
-        let days = s.days.reduce(0) { $0 + $1.items.count }
-        let months = s.months.reduce(0) { $0 + $1.items.count }
-        return days + months + s.waiting.count
+        items(e).filter { isScheduledMember(e, $0, ctx) }.count
+            + e.todos.values.filter { isWaitingRepeat(e, $0) }.count
+    }
+
+    private static func isBacklogMember(_ e: Entities, _ t: Todo, _ ctx: Context) -> Bool {
+        guard isAvailable(e, t, ctx) else { return false }
+        if let project = projectOf(e, t), project.status != .open { return false }
+        return true
+    }
+
+    /// Ready undated to-dos on Backlog, without grouping or sorting.
+    static func backlogOpenCount(_ e: Entities, _ ctx: Context) -> Int {
+        e.todos.values.filter { isBacklogMember(e, $0, ctx) }.count
+    }
+
+    /// Later projects plus loose Later to-dos, without sorting.
+    static func notNowCount(_ e: Entities, _ ctx: Context) -> Int {
+        e.projects.values.filter { isNotNowProject(e, $0, ctx) }.count
+            + e.todos.values.filter { isNotNowTodo(e, $0, ctx) }.count
+    }
+
+    /// Done items, without day grouping or sorting. Honours `keepVisible`.
+    static func doneCount(_ e: Entities, _ ctx: Context) -> Int {
+        items(e).filter { isDoneMember(e, $0, ctx) }.count
+    }
+
+    /// Directly trashed areas and items, without sorting.
+    static func trashCount(_ e: Entities) -> Int {
+        e.areas.values.filter { $0.trashedAt != nil }.count
+            + items(e).filter { $0.trashedAt != nil }.count
     }
 
     // MARK: - Project / area views

@@ -735,9 +735,18 @@ struct DomainVectorsTests {
             #expect(got.items.map(\.id) == want.ids, "scheduled month \(want.month)")
         }
         #expect(sched.waiting.map(\.id) == lists.expect.scheduled.waiting)
+        let scheduledOpen = sched.days.reduce(0) { $0 + $1.items.count }
+            + sched.months.reduce(0) { $0 + $1.items.count }
+            + sched.waiting.count
+        #expect(Lists.scheduledOpenCount(e, ctx) == scheduledOpen)
         let later = Lists.notNow(e, ctx)
         #expect(later.projects.map(\.id) == lists.expect.notNow.projects)
         #expect(later.todos.map(\.id) == lists.expect.notNow.todos)
+        #expect(Lists.notNowCount(e, ctx) == later.projects.count + later.todos.count)
+        #expect(Lists.backlogOpenCount(e, ctx) == Lists.backlog(e, ctx).reduce(0) { $0 + $1.todos.count })
+        #expect(Lists.doneCount(e, ctx) == Lists.doneList(e, ctx).reduce(0) { $0 + $1.items.count })
+        let trash = Lists.trash(e)
+        #expect(Lists.trashCount(e) == trash.areas.count + trash.items.count)
         let counts = Lists.sidebarCounts(e, ctx)
         #expect(counts.inbox == lists.expect.sidebarCounts.inbox)
         #expect(counts.today == lists.expect.sidebarCounts.today)

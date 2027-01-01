@@ -2724,12 +2724,9 @@ struct ListsBrowserView: View {
         let context = ctx
         cachedSidebarCounts = Lists.sidebarCounts(e, context)
         cachedBrowseTree = Lists.browseTree(e)
-        let trash = Lists.trash(e)
-        cachedTrashCount = trash.areas.count + trash.items.count
-        let backlogMain = Lists.backlog(e, context).reduce(0) { $0 + $1.todos.count }
-        let parked = Lists.notNow(e, context)
-        cachedBacklogCount = backlogMain + parked.todos.count + parked.projects.count
-        cachedDoneCount = Lists.doneList(e, context).reduce(0) { $0 + $1.items.count }
+        cachedTrashCount = Lists.trashCount(e)
+        cachedBacklogCount = Lists.backlogOpenCount(e, context) + Lists.notNowCount(e, context)
+        cachedDoneCount = Lists.doneCount(e, context)
     }
 
     private func prepareListCache() {
