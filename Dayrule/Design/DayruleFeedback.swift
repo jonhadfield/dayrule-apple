@@ -80,3 +80,51 @@ struct SoundPlaybackGate: Equatable, Sendable {
         return true
     }
 }
+
+enum SoundPlaybackDecision: Equatable, Sendable {
+    case play(FeedbackEvent.Sound, generation: UInt64)
+    case fadeCompleteThenPlayAllClear(generation: UInt64)
+    case suppress
+}
+
+/// Protects a still-playing finish after the 100 ms gate has already accepted.
+struct SoundPlaybackCoordinator: Equatable, Sendable {
+    static let completeFade: TimeInterval = 0.015
+
+    var generation: UInt64 = 0
+    var current: FeedbackEvent.Sound?
+    var endsAt: TimeInterval = 0
+
+    mutating func request(
+        _ sound: FeedbackEvent.Sound,
+        now: TimeInterval,
+        duration: TimeInterval
+    ) -> SoundPlaybackDecision {
+        if current == .allClear, now < endsAt, sound == .complete {
+            return .suppress
+        }
+        let fadeComplete = current == .complete && now < endsAt && sound == .allClear
+        generation += 1
+        current = sound
+        endsAt = now + duration + (fadeComplete ? Self.completeFade : 0)
+        if fadeComplete {
+            return .fadeCompleteThenPlayAllClear(generation: generation)
+        }
+        return .play(sound, generation: generation)
+    }
+
+    func owns(_ generation: UInt64) -> Bool {
+        generation == self.generation
+    }
+
+    func shouldReleaseSession(generation: UInt64, now: TimeInterval) -> Bool {
+        owns(generation) && now >= endsAt
+    }
+}
+
+enum ChecklistFeedback {
+    static func shouldPulse(before: Bool?, after: Bool?) -> Bool {
+        guard let before, let after else { return false }
+        return before != after
+    }
+}

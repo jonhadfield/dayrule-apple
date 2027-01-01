@@ -112,17 +112,19 @@ struct AreaDetailView: View {
         .contentMargins(.horizontal, readingMargin, for: .scrollContent)
         #endif
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if view != nil {
-                PinnedPaperAddBar(
-                    title: orgDrafts.areaTitleBinding(for: areaId),
-                    colors: colors,
-                    fieldIdentifier: "area.addField",
-                    buttonIdentifier: "area.addButton",
-                    onSubmit: { _, when in
-                        addTodo(draft: orgDrafts.areaTitleBinding(for: areaId), when: when)
-                    },
-                    onWhenChipChange: { model.feedbackSelection(source: "addChip") }
-                )
+            ListBottomChrome(model: model) {
+                if view != nil {
+                    PinnedPaperAddBar(
+                        title: orgDrafts.areaTitleBinding(for: areaId),
+                        colors: colors,
+                        fieldIdentifier: "area.addField",
+                        buttonIdentifier: "area.addButton",
+                        onSubmit: { _, when in
+                            addTodo(draft: orgDrafts.areaTitleBinding(for: areaId), when: when)
+                        },
+                        onWhenChipChange: { model.feedbackSelection(source: "addChip") }
+                    )
+                }
             }
         }
         .dayruleEditablePageTitle(

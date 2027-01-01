@@ -247,6 +247,26 @@ struct FeedbackPolicyTests {
         #expect(sink.events.count == 3)
     }
 
+    @Test("a different field pulses even when the message matches")
+    func errorSourceIsIndependent() {
+        let (model, sink) = makeModel()
+        model.feedbackFailed("Couldn’t understand that date.", source: "when")
+        model.feedbackFailed("Couldn’t understand that date.", source: "deadline")
+        #expect(sink.events.map(\.source) == ["when", "deadline"])
+        model.resolveValidationError(source: "deadline")
+        model.feedbackFailed("Couldn’t understand that date.", source: "deadline")
+        #expect(sink.events.count == 3)
+    }
+
+    @Test("editing a field lets the same source pulse again")
+    func resolvedAttemptPulsesAgain() {
+        let (model, sink) = makeModel()
+        model.feedbackFailed("Couldn’t understand that date.", source: "when")
+        model.resolveValidationError(source: "when")
+        model.feedbackFailed("Couldn’t understand that date.", source: "when")
+        #expect(sink.events.count == 2)
+    }
+
     @Test("a successful sync lets the same later failure pulse again")
     func successfulSyncClearsRememberedError() {
         let (model, sink) = makeModel()
@@ -289,6 +309,44 @@ struct FeedbackPolicyTests {
         #expect(milestone)
         #expect(!afterMilestone)
         #expect(later)
+    }
+
+    @Test("All clear fades a still-playing Complete")
+    func allClearFadesComplete() {
+        var coordinator = SoundPlaybackCoordinator()
+        let first = coordinator.request(.complete, now: 0, duration: 0.33)
+        let finish = coordinator.request(.allClear, now: 0.08, duration: 0.45)
+        #expect(first == .play(.complete, generation: 1))
+        #expect(finish == .fadeCompleteThenPlayAllClear(generation: 2))
+        #expect(!coordinator.shouldReleaseSession(generation: 1, now: 0.40))
+        #expect(coordinator.shouldReleaseSession(generation: 2, now: 0.55))
+    }
+
+    @Test("ordinary audio stays quiet while All clear is audible")
+    func finishSuppressesOrdinaryCue() {
+        var coordinator = SoundPlaybackCoordinator()
+        _ = coordinator.request(.allClear, now: 0, duration: 0.45)
+        let ordinary = coordinator.request(.complete, now: 0.12, duration: 0.33)
+        let later = coordinator.request(.complete, now: 0.50, duration: 0.33)
+        #expect(ordinary == .suppress)
+        #expect(later == .play(.complete, generation: 2))
+    }
+
+    @Test("an old playback callback cannot release a newer session")
+    func staleGenerationDoesNotRelease() {
+        var coordinator = SoundPlaybackCoordinator()
+        _ = coordinator.request(.complete, now: 0, duration: 0.33)
+        _ = coordinator.request(.allClear, now: 0.08, duration: 0.45)
+        #expect(!coordinator.owns(1))
+        #expect(coordinator.owns(2))
+        #expect(!coordinator.shouldReleaseSession(generation: 1, now: 1))
+    }
+
+    @Test("a missing checklist row emits no tick")
+    func missingChecklistRowIsSilent() {
+        #expect(!ChecklistFeedback.shouldPulse(before: nil, after: nil))
+        #expect(!ChecklistFeedback.shouldPulse(before: true, after: true))
+        #expect(ChecklistFeedback.shouldPulse(before: false, after: true))
     }
 
     @Test("open Today count ignores completed rows kept by Done mode")

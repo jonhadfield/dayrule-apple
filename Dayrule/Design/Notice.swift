@@ -73,6 +73,28 @@ final class NoticeCenter {
     }
 }
 
+/// Notice host used by the active route’s bottom chrome.
+struct ListNoticeHost: View {
+    var model: AppModel
+
+    var body: some View {
+        NoticeBar(center: model.notices)
+    }
+}
+
+/// One bottom owner: notice, then Add or selection.
+struct ListBottomChrome<Accessory: View>: View {
+    var model: AppModel
+    @ViewBuilder var accessory: () -> Accessory
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ListNoticeHost(model: model)
+            accessory()
+        }
+    }
+}
+
 /// Bottom notice bar; the host places it with `.safeAreaInset(edge: .bottom)`.
 struct NoticeBar: View {
     var center: NoticeCenter
@@ -80,13 +102,15 @@ struct NoticeBar: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         let colors = DayruleColors.resolve(colorScheme: colorScheme, contrast: colorSchemeContrast, reduceTransparency: reduceTransparency)
         ZStack {
             if let notice = center.current {
                 bar(notice, colors: colors)
-                    .transition(.dayruleNotice)
+                    .transition(reduceMotion ? .opacity : .dayruleNotice)
             }
         }
         .dayruleAnimation(Motion.standard, value: center.current)
@@ -94,19 +118,43 @@ struct NoticeBar: View {
 
     private func bar(_ notice: Notice, colors: DayruleColors) -> some View {
         let shape = RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous)
-        return HStack(spacing: Tokens.Space.m) {
-            icon(for: notice.kind, colors: colors)
-            Text(notice.message)
-                .font(.footnote)
-                .foregroundStyle(colors.text)
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let title = notice.actionTitle, let action = notice.action {
-                Button(title) {
-                    action()
-                    center.dismiss()
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        return Group {
+            if stacked {
+                VStack(alignment: .leading, spacing: Tokens.Space.s) {
+                    HStack(alignment: .top, spacing: Tokens.Space.m) {
+                        icon(for: notice.kind, colors: colors)
+                        Text(notice.message)
+                            .font(.footnote)
+                            .foregroundStyle(colors.text)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    if let title = notice.actionTitle, let action = notice.action {
+                        Button(title) {
+                            action()
+                            center.dismiss()
+                        }
+                        .buttonStyle(.dayruleLink)
+                        .accessibilityIdentifier("notice.undo")
+                    }
                 }
-                .buttonStyle(.dayruleLink)
+            } else {
+                HStack(spacing: Tokens.Space.m) {
+                    icon(for: notice.kind, colors: colors)
+                    Text(notice.message)
+                        .font(.footnote)
+                        .foregroundStyle(colors.text)
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let title = notice.actionTitle, let action = notice.action {
+                        Button(title) {
+                            action()
+                            center.dismiss()
+                        }
+                        .buttonStyle(.dayruleLink)
+                        .accessibilityIdentifier("notice.undo")
+                    }
+                }
             }
         }
         .padding(.vertical, 12)
@@ -119,6 +167,7 @@ struct NoticeBar: View {
         .padding(.bottom, 8)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(notice.message)
+        .accessibilityIdentifier("notice.bar")
         .modifier(NoticeActionModifier(notice: notice, center: center))
     }
 

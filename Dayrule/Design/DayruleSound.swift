@@ -22,12 +22,14 @@ enum DayruleSound {
 
     private static let resourceExt = "caf"
     private static var gate = SoundPlaybackGate()
+    private static var coordinator = SoundPlaybackCoordinator()
 
     #if canImport(AVFoundation)
     /// Lazily prepared and reused so a tap does not rebuild the player.
     private static var completePlayer: AVAudioPlayer?
     private static var allClearPlayer: AVAudioPlayer?
     private static var sessionRelease: Task<Void, Never>?
+    private static var fadeTask: Task<Void, Never>?
     #endif
 
     static func play(_ kind: Kind) {
@@ -37,31 +39,21 @@ enum DayruleSound {
         let sound: FeedbackEvent.Sound = kind == .allClear ? .allClear : .complete
         guard gate.accept(sound, now: .now) else { return }
 
-        #if os(iOS)
-        // Soft feedback only when the ringer is on; never duck other audio.
-        let session = AVAudioSession.sharedInstance()
-        do {
-            try session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
-            try session.setActive(true, options: [])
-        } catch {
-            return
-        }
-        #endif
-
         #if canImport(AVFoundation)
-        guard let player = preparedPlayer(for: kind) else {
-            #if os(iOS)
-            try? session.setActive(false, options: [.notifyOthersOnDeactivation])
-            #endif
+        let duration = preparedPlayer(for: kind)?.duration ?? 0.35
+        let decision = coordinator.request(
+            sound,
+            now: ProcessInfo.processInfo.systemUptime,
+            duration: duration
+        )
+        switch decision {
+        case .suppress:
             return
+        case .play(_, let generation):
+            startPlayback(kind, generation: generation)
+        case .fadeCompleteThenPlayAllClear(let generation):
+            fadeCompleteThenPlayAllClear(generation: generation)
         }
-        if player.isPlaying {
-            player.stop()
-            player.currentTime = 0
-        }
-        player.volume = volume(for: kind)
-        player.play()
-        scheduleSessionRelease(after: player.duration)
         #endif
     }
 
@@ -78,6 +70,68 @@ enum DayruleSound {
     }
 
     #if canImport(AVFoundation)
+    private static func startPlayback(_ kind: Kind, generation: UInt64) {
+        guard coordinator.owns(generation) else { return }
+        guard activateSession() else { return }
+        guard let player = preparedPlayer(for: kind) else {
+            deactivateSession(generation: generation)
+            return
+        }
+        if player.isPlaying {
+            player.stop()
+            player.currentTime = 0
+        }
+        player.volume = volume(for: kind)
+        guard player.play() else {
+            deactivateSession(generation: generation)
+            return
+        }
+        scheduleSessionRelease(after: player.duration, generation: generation)
+    }
+
+    private static func fadeCompleteThenPlayAllClear(generation: UInt64) {
+        fadeTask?.cancel()
+        if let completePlayer, completePlayer.isPlaying {
+            completePlayer.setVolume(0, fadeDuration: SoundPlaybackCoordinator.completeFade)
+        }
+        fadeTask = Task { @MainActor in
+            let nanos = UInt64(SoundPlaybackCoordinator.completeFade * 1_000_000_000)
+            try? await Task.sleep(nanoseconds: nanos)
+            guard !Task.isCancelled, coordinator.owns(generation) else { return }
+            if let completePlayer {
+                completePlayer.stop()
+                completePlayer.currentTime = 0
+                completePlayer.volume = volume(for: .complete)
+            }
+            startPlayback(.allClear, generation: generation)
+        }
+    }
+
+    private static func activateSession() -> Bool {
+        #if os(iOS)
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+            try session.setActive(true, options: [])
+            return true
+        } catch {
+            return false
+        }
+        #else
+        return true
+        #endif
+    }
+
+    private static func deactivateSession(generation: UInt64) {
+        #if os(iOS)
+        guard coordinator.shouldReleaseSession(
+            generation: generation,
+            now: ProcessInfo.processInfo.systemUptime
+        ) else { return }
+        try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        #endif
+    }
+
     private static func preparedPlayer(for kind: Kind) -> AVAudioPlayer? {
         switch kind {
         case .complete:
@@ -105,14 +159,14 @@ enum DayruleSound {
         }
     }
 
-    private static func scheduleSessionRelease(after duration: TimeInterval) {
+    private static func scheduleSessionRelease(after duration: TimeInterval, generation: UInt64) {
         #if os(iOS)
         sessionRelease?.cancel()
         sessionRelease = Task { @MainActor in
             let nanos = UInt64(max(duration, 0.05) * 1_000_000_000)
             try? await Task.sleep(nanoseconds: nanos)
             guard !Task.isCancelled else { return }
-            try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+            deactivateSession(generation: generation)
         }
         #endif
     }

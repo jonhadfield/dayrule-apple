@@ -269,7 +269,8 @@ final class AppModel {
     var haptics = HapticTicks()
     /// Injected in tests so commands can assert cue, source and count.
     var feedbackSink: any FeedbackSink
-    private var lastUserError: String?
+    /// Source of the unresolved validation or sync failure. Never the typed text.
+    private var lastUserErrorSource: String?
     /// Set while Sync now / pull to refresh is waiting, so a failure can pulse once.
     private var reportExplicitSyncFailure = false
 
@@ -306,47 +307,53 @@ final class AppModel {
 
     /// Soft add cue: light impact, no sound. Prefer over bare `bumpHaptic(\.add)`.
     func feedbackAdd() {
-        lastUserError = nil
+        lastUserErrorSource = nil
         emitFeedback(source: "add", haptic: .light)
     }
 
     /// Soft trash cue: medium impact, no sound.
     func feedbackTrash() {
-        lastUserError = nil
+        lastUserErrorSource = nil
         emitFeedback(source: "trash", haptic: .medium)
     }
 
     func feedbackSelection(source: String) {
-        lastUserError = nil
+        lastUserErrorSource = nil
         emitFeedback(source: source, haptic: .selection)
     }
 
     func feedbackReopen() {
-        lastUserError = nil
+        lastUserErrorSource = nil
         emitFeedback(source: "reopen", haptic: .selection)
     }
 
     func feedbackRestore() {
-        lastUserError = nil
+        lastUserErrorSource = nil
         emitFeedback(source: "restore", haptic: .light)
     }
 
     func feedbackReorder() {
-        lastUserError = nil
+        lastUserErrorSource = nil
         emitFeedback(source: "reorder", haptic: .light)
     }
 
     func feedbackTabChange() {
-        lastUserError = nil
+        lastUserErrorSource = nil
         emitFeedback(source: "tab", haptic: .selection)
     }
 
     /// One error pulse for an explicit failure. Repeats of the same unresolved
-    /// message stay quiet.
+    /// source stay quiet until that attempt is resolved.
     func feedbackFailed(_ message: String, source: String = "action") {
-        guard lastUserError != message else { return }
-        lastUserError = message
+        guard lastUserErrorSource != source else { return }
+        lastUserErrorSource = source
         emitFeedback(source: source, haptic: .error)
+    }
+
+    /// Clears suppression for one field after it changes, dismisses, or succeeds.
+    func resolveValidationError(source: String) {
+        guard lastUserErrorSource == source else { return }
+        lastUserErrorSource = nil
     }
 
     /// Visible error plus one pulse. Automatic notices use `notices.post` alone.
@@ -372,7 +379,7 @@ final class AppModel {
 
     /// Call after a local completion write. One cue for the whole command.
     func feedbackCompleted(list: ListName?, openBefore: Int, source: String = "complete") {
-        lastUserError = nil
+        lastUserErrorSource = nil
         let milestone = (list == .today || list == .inbox)
             && openBefore > 0
             && openWorkCount(in: list!) == 0
@@ -764,7 +771,7 @@ final class AppModel {
             AccessibilityNotification.Announcement(syncStatus.label).post()
             feedbackFailed(syncStatus.label, source: "sync")
         default:
-            lastUserError = nil
+            lastUserErrorSource = nil
         }
     }
 

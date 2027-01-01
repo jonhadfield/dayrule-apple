@@ -21,6 +21,7 @@ struct PinnedPaperAddBar: View {
 
     @FocusState private var focused: Bool
     @State private var pendingWhen: AddWhenChoice?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var canAdd: Bool {
         !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -33,10 +34,14 @@ struct PinnedPaperAddBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if showWhenChips {
-                AddWhenChips(colors: colors, selected: pendingWhen) { choice in
+                AddWhenChips(
+                    colors: colors,
+                    selected: pendingWhen,
+                    submitsImmediately: canAdd
+                ) { choice in
                     selectWhen(choice)
                 }
-                .transition(.opacity.combined(with: .move(edge: .bottom)))
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
             }
 
             PaperAddRow(

@@ -15,10 +15,16 @@ struct WhenSheetView: View {
     @State private var showDatePicker = false
     @State private var parseError: String?
     @State private var detent: PresentationDetent = .large
+    @State private var didSeedPicker = false
+    @FocusState private var fieldFocused: Bool
 
     var body: some View {
         let colors = DayruleColors.resolve(colorScheme: colorScheme, contrast: colorSchemeContrast, reduceTransparency: reduceTransparency)
-        let selected = currentSelection
+        let selected = DateSheetState.selectedWhenChoice(
+            ids: ids,
+            in: model.entities,
+            today: When.toLocalDate(Date())
+        )
         DayruleSheet(
             title: "When",
             dismissIdentifier: "when.cancel",
@@ -30,6 +36,14 @@ struct WhenSheetView: View {
             detentSelection: $detent
         ) {
             List {
+                if case .mixed(let count) = DateSheetState.whenSelection(ids: ids, in: model.entities) {
+                    Section {
+                        Text(DateSheetState.mixedLabel(count: count))
+                            .foregroundStyle(colors.textSecondary)
+                            .accessibilityIdentifier("when.mixed")
+                            .dayruleSheetRow(colors: colors)
+                    }
+                }
                 Section {
                     whenRow("Today", selected: selected == .today) { apply(.today) }
                     whenRow("Tomorrow", selected: selected == .tomorrow) {
@@ -63,6 +77,7 @@ struct WhenSheetView: View {
                                 .foregroundStyle(colors.textSecondary)
                         )
                         .dayruleBareField(colors: colors)
+                        .focused($fieldFocused)
                         .submitLabel(.done)
                         .onSubmit(parseAndApply)
                         Button("Apply", action: parseAndApply)
@@ -85,8 +100,15 @@ struct WhenSheetView: View {
             .listStyle(.plain)
             .accessibilityIdentifier("sheet.when")
             .dayruleAnimation(Motion.quick, value: parseError)
-            .onChange(of: freeText) { parseError = nil }
+            .onChange(of: freeText) {
+                parseError = nil
+                model.resolveValidationError(source: "when")
+            }
             .contentMargins(.bottom, Tokens.Space.l, for: .scrollContent)
+            .onAppear(perform: seedPicker)
+            .onDisappear {
+                model.resolveValidationError(source: "when")
+            }
         }
         .onChange(of: showDatePicker) { _, open in
             // The calendar opens at full height.
@@ -97,38 +119,19 @@ struct WhenSheetView: View {
         }
     }
 
-    private enum Selection: Equatable {
-        case today, tomorrow, pickDate, backlog, notNow, inbox
-    }
-
     private var trimmedText: String {
         freeText.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Match vocabulary for the first id (single-item When from row menus).
-    private var currentSelection: Selection? {
-        guard let id = ids.first else { return nil }
+    private func seedPicker() {
+        guard !didSeedPicker else { return }
+        didSeedPicker = true
         let today = When.toLocalDate(Date())
-        if let t = model.entities.todos[id] {
-            return selection(start: t.start, startDate: t.startDate, today: today)
+        if let seed = DateSheetState.whenPickerSeed(ids: ids, in: model.entities, today: today),
+           let date = When.fromLocalDate(seed)
+        {
+            pickDate = date
         }
-        if let p = model.entities.projects[id] {
-            return selection(start: p.start, startDate: p.startDate, today: today)
-        }
-        return nil
-    }
-
-    private func selection(start: StartBucket, startDate: LocalDate?, today: LocalDate) -> Selection? {
-        if start == .later { return .notNow }
-        if start == .inbox { return .inbox }
-        if let startDate {
-            if startDate == today { return .today }
-            if startDate == When.addLocalDays(today, 1) { return .tomorrow }
-            if startDate > today { return .pickDate }
-            return .today
-        }
-        if start == .ready { return .backlog }
-        return nil
     }
 
     private func pickDateRow(selected: Bool, colors: DayruleColors) -> some View {
@@ -179,14 +182,14 @@ struct WhenSheetView: View {
     }
 
     private func apply(_ when: Commands.When) {
-        let before = model.entities
+        let today = When.toLocalDate(Date())
+        if DateSheetState.whenAlreadyApplied(ids: ids, in: model.entities, when: when, today: today) {
+            dismiss()
+            return
+        }
         do {
             try model.store.run("When") { d, env in
                 try Commands.setWhen(d, env, ids: ids, when: when)
-            }
-            guard model.entities != before else {
-                dismiss()
-                return
             }
             model.noteEntitiesChanged()
             model.feedbackSelection(source: "when")
@@ -194,6 +197,7 @@ struct WhenSheetView: View {
             dismiss()
         } catch {
             parseError = error.localizedDescription
+            fieldFocused = true
             AccessibilityNotification.Announcement(error.localizedDescription).post()
             model.feedbackFailed(error.localizedDescription, source: "when")
         }
@@ -220,6 +224,7 @@ struct WhenSheetView: View {
         guard let result = When.parseWhen(text, today: Date()) else {
             let message = "Couldn’t understand that date."
             parseError = message
+            fieldFocused = true
             AccessibilityNotification.Announcement(message).post()
             model.feedbackFailed(message, source: "when")
             return

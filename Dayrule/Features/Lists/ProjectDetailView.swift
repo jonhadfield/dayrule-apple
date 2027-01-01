@@ -190,21 +190,23 @@ struct ProjectDetailView: View {
         .contentMargins(.horizontal, readingMargin, for: .scrollContent)
         #endif
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if view != nil {
-                PinnedPaperAddBar(
-                    title: orgDrafts.projectTitleBinding(for: projectId),
-                    colors: colors,
-                    fieldIdentifier: "project.addField",
-                    buttonIdentifier: "project.addButton",
-                    onSubmit: { _, when in
-                        addTodo(
-                            headingId: nil,
-                            draft: orgDrafts.projectTitleBinding(for: projectId),
-                            when: when
-                        )
-                    },
-                    onWhenChipChange: { model.feedbackSelection(source: "addChip") }
-                )
+            ListBottomChrome(model: model) {
+                if view != nil {
+                    PinnedPaperAddBar(
+                        title: orgDrafts.projectTitleBinding(for: projectId),
+                        colors: colors,
+                        fieldIdentifier: "project.addField",
+                        buttonIdentifier: "project.addButton",
+                        onSubmit: { _, when in
+                            addTodo(
+                                headingId: nil,
+                                draft: orgDrafts.projectTitleBinding(for: projectId),
+                                when: when
+                            )
+                        },
+                        onWhenChipChange: { model.feedbackSelection(source: "addChip") }
+                    )
+                }
             }
         }
         .dayruleEditablePageTitle(
@@ -615,7 +617,7 @@ struct ProjectDetailView: View {
             }
             .dayruleMeta()
             .foregroundStyle(isOverdue ? colors.deadline : colors.textSecondary)
-            .lineLimit(1)
+            .lineLimit(2)
             .padding(.vertical, Tokens.Space.xs)
             .padding(.trailing, Tokens.Space.s)
             .frame(minHeight: 24)
@@ -623,7 +625,7 @@ struct ProjectDetailView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .frame(height: 24)
+        .frame(minHeight: 24)
         .accessibilityLabel(label)
         .accessibilityInputLabels({
             let short = label.split(separator: ":").first.map(String.init) ?? label

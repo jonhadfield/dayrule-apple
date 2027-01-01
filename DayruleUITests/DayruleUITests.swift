@@ -111,6 +111,169 @@ final class DayruleUITests: XCTestCase {
         #endif
     }
 
+    /// Sidebar rows should announce the list title, not the decorative symbol.
+    @MainActor
+    func testSidebarTodayUsesListTitle() throws {
+        #if !DEBUG
+        throw XCTSkip("DAYRULE_UI_TEST_UNLOCKED is Debug-only")
+        #else
+        let app = launchUnlockedVault()
+        dismissKeyboardIfNeeded(in: app)
+        revealSidebarIfNeeded(in: app)
+        let today = app.descendants(matching: .any)["list.sidebar.today"]
+        guard today.waitForExistence(timeout: 8) else {
+            throw XCTSkip("Sidebar is hidden on this layout")
+        }
+        XCTAssertEqual(today.label, "Today")
+        XCTAssertFalse(today.label.localizedCaseInsensitiveContains("Brightness"))
+        #endif
+    }
+
+    /// Save must commit typed Deadline text, not the calendar seed.
+    @MainActor
+    func testDeadlineSaveUsesTypedTomorrow() throws {
+        #if !DEBUG
+        throw XCTSkip("DAYRULE_UI_TEST_UNLOCKED is Debug-only")
+        #else
+        let app = launchUnlockedVault()
+        let addField = app.textFields["list.addField"]
+        XCTAssertTrue(addField.waitForExistence(timeout: 30), "empty unlocked Inbox should appear")
+
+        let title = "Deadline typed probe"
+        Self.focusAndType(addField, title)
+        submitAdd(in: app, field: addField)
+
+        let row = todoRow(in: app, title: title)
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "added to-do should appear")
+        dismissKeyboardIfNeeded(in: app)
+
+        try openDeadlineSheet(for: row, in: app)
+        let field = app.textFields["deadline.field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Deadline field")
+        Self.focusAndType(field, "tomorrow")
+
+        let save = app.buttons["deadline.useCalendar"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5), "Deadline Save")
+        activate(save)
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5), "Deadline sheet should dismiss")
+
+        try openDeadlineSheet(for: row, in: app)
+        let current = app.descendants(matching: .any)["deadline.current"]
+        XCTAssertTrue(current.waitForExistence(timeout: 5), "saved deadline should reappear")
+        let shown = [current.label, current.value as? String].compactMap { $0 }.joined(separator: " ")
+        XCTAssertTrue(
+            shown.localizedCaseInsensitiveContains("Tomorrow"),
+            "typed tomorrow should be the stored deadline, got \(shown)"
+        )
+        #endif
+    }
+
+    /// Undo notice must leave Add tappable so capture can continue.
+    @MainActor
+    func testNoticeLeavesAddReachable() throws {
+        #if !DEBUG
+        throw XCTSkip("DAYRULE_UI_TEST_UNLOCKED is Debug-only")
+        #else
+        let app = launchUnlockedVault()
+        let addField = app.textFields["list.addField"]
+        XCTAssertTrue(addField.waitForExistence(timeout: 30), "empty unlocked Inbox should appear")
+
+        let title = "Notice add probe"
+        Self.focusAndType(addField, title)
+        submitAdd(in: app, field: addField)
+
+        let row = todoRow(in: app, title: title)
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "added to-do should appear")
+        dismissKeyboardIfNeeded(in: app)
+
+        try openWhenSheet(for: row, in: app)
+        let sheet = app.descendants(matching: .any)["sheet.when"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5), "When sheet should present")
+        let today = sheet.buttons["Today"].firstMatch
+        XCTAssertTrue(today.waitForExistence(timeout: 5), "When Today should appear")
+        activate(today)
+
+        let notice = app.descendants(matching: .any)["notice.bar"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 5), "Undo notice should appear")
+        XCTAssertTrue(addField.waitForExistence(timeout: 5), "Add field should remain")
+        XCTAssertTrue(addField.isHittable, "Add field should stay tappable while Undo is showing")
+
+        let followUp = "Still can add"
+        Self.focusAndType(addField, followUp)
+        submitAdd(in: app, field: addField)
+        XCTAssertTrue(
+            todoRow(in: app, title: followUp).waitForExistence(timeout: 10),
+            "Add should still create a to-do while the notice is visible"
+        )
+        #endif
+    }
+
+    /// Checklist edits persist; discarding the editor rolls back title and notes only.
+    @MainActor
+    func testChecklistDiscardKeepsChecklistEdits() throws {
+        #if !DEBUG
+        throw XCTSkip("DAYRULE_UI_TEST_UNLOCKED is Debug-only")
+        #else
+        let app = launchUnlockedVault()
+        let addField = app.textFields["list.addField"]
+        XCTAssertTrue(addField.waitForExistence(timeout: 30), "empty unlocked Inbox should appear")
+
+        let title = "Checklist discard probe"
+        Self.focusAndType(addField, title)
+        submitAdd(in: app, field: addField)
+
+        let row = todoRow(in: app, title: title)
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "added to-do should appear")
+        dismissKeyboardIfNeeded(in: app)
+        activate(row)
+
+        let editorTitle = editorTitleField(in: app)
+        XCTAssertTrue(editorTitle.waitForExistence(timeout: 6), "editor should open")
+        XCTAssertTrue(
+            app.descendants(matching: .any)["editor.checklist.saveHint"].waitForExistence(timeout: 5),
+            "checklist save hint should appear before editing"
+        )
+
+        let addChecklist = app.buttons["editor.checklist.add"]
+        XCTAssertTrue(addChecklist.waitForExistence(timeout: 5), "Add checklist item")
+        activate(addChecklist)
+        let checklistField = app.textFields.matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "editor.checklist.title.")
+        ).firstMatch
+        XCTAssertTrue(checklistField.waitForExistence(timeout: 5), "checklist field")
+        Self.focusAndType(checklistField, "Keep me")
+
+        Self.focusAndType(editorTitle, " changed")
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5), "editor Cancel")
+        activate(cancel)
+
+        XCTAssertTrue(
+            app.alerts["Discard title and notes changes?"].waitForExistence(timeout: 5),
+            "editor discard should name title and notes"
+        )
+        XCTAssertTrue(
+            app.staticTexts["Checklist edits are already saved."].waitForExistence(timeout: 2),
+            "discard should say checklist edits stay saved"
+        )
+        activate(app.buttons["sheet.discard.confirm"])
+
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "original to-do should remain")
+        activate(row)
+        XCTAssertTrue(editorTitleField(in: app).waitForExistence(timeout: 6), "editor should reopen")
+        let reopenedTitle = editorTitleField(in: app)
+        let titleValue = (reopenedTitle.value as? String) ?? reopenedTitle.label
+        XCTAssertTrue(titleValue.contains(title), "discarded title change should roll back")
+        XCTAssertFalse(titleValue.contains("changed"), "discarded title change should roll back")
+        let kept = app.textFields.matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "editor.checklist.title.")
+        ).firstMatch
+        XCTAssertTrue(kept.waitForExistence(timeout: 5), "checklist item should remain")
+        let keptValue = (kept.value as? String) ?? kept.label
+        XCTAssertTrue(keptValue.contains("Keep me"), "checklist edit should stay saved")
+        #endif
+    }
+
     #if os(iOS) && DEBUG
     /// Dragging off the list caused a UIKit abort in TestFlight build 46.
     @MainActor
@@ -431,6 +594,24 @@ final class DayruleUITests: XCTestCase {
         XCTAssertEqual(brand.label, "Dayrule")
     }
 
+    /// iPad portrait can hide the split sidebar. Landscape or the toggle
+    /// restores the list rows so their accessible names can be checked.
+    @MainActor
+    private func revealSidebarIfNeeded(in app: XCUIApplication) {
+        let today = app.descendants(matching: .any)["list.sidebar.today"]
+        if today.waitForExistence(timeout: 2) { return }
+        #if os(iOS)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        #endif
+        if today.waitForExistence(timeout: 3) { return }
+        let toggle = app.buttons["ToggleSidebar"].exists
+            ? app.buttons["ToggleSidebar"]
+            : app.buttons["Toggle Sidebar"]
+        if toggle.waitForExistence(timeout: 3) {
+            activate(toggle)
+        }
+    }
+
     @MainActor
     private func revealPhoneTabs(in app: XCUIApplication) {
         let browse = app.buttons["phone.tab.browse"]
@@ -509,6 +690,45 @@ final class DayruleUITests: XCTestCase {
         )
     }
 
+    /// iOS long-press and Mac right-click both open the row menu that owns Deadline….
+    @MainActor
+    private func openDeadlineSheet(for row: XCUIElement, in app: XCUIApplication) throws {
+        #if os(macOS)
+        row.rightClick()
+        #else
+        row.press(forDuration: 1.0)
+        #endif
+        let deadlineAction = app.buttons["Deadline…"].firstMatch
+        let deadlineMenu = app.menuItems["Deadline…"].firstMatch
+        if deadlineAction.waitForExistence(timeout: 3) {
+            deadlineAction.tap()
+        } else if deadlineMenu.waitForExistence(timeout: 3) {
+            #if os(macOS)
+            app.typeKey("d", modifierFlags: [])
+            app.typeKey(.return, modifierFlags: [])
+            #else
+            deadlineMenu.tap()
+            #endif
+        } else {
+            XCTFail("Deadline… should appear on the to-do row menu")
+            return
+        }
+        XCTAssertTrue(
+            app.textFields["deadline.field"].waitForExistence(timeout: 5)
+                || app.buttons["deadline.useCalendar"].waitForExistence(timeout: 2),
+            "Deadline sheet should present"
+        )
+    }
+
+    @MainActor
+    private func editorTitleField(in app: XCUIApplication) -> XCUIElement {
+        let field = app.textFields["editor.title"]
+        if field.exists { return field }
+        let view = app.textViews["editor.title"]
+        if view.exists { return view }
+        return app.descendants(matching: .any)["editor.title"]
+    }
+
     @MainActor
     private func createEmptyList(
         in app: XCUIApplication,
@@ -579,12 +799,15 @@ final class DayruleUITests: XCTestCase {
         guard app.keyboards.firstMatch.exists else { return }
         let hideOnKeyboard = app.keyboards.buttons["Hide keyboard"]
         let hide = app.buttons["Hide keyboard"]
+        let keyboardDone = app.keyboards.buttons["Done"]
         let done = app.buttons["Done"]
-        if hideOnKeyboard.exists {
+        if hideOnKeyboard.exists, hideOnKeyboard.isHittable {
             hideOnKeyboard.tap()
-        } else if hide.exists {
+        } else if hide.exists, hide.isHittable {
             hide.tap()
-        } else if done.exists {
+        } else if keyboardDone.exists, keyboardDone.isHittable {
+            keyboardDone.tap()
+        } else if done.exists, done.isHittable {
             done.tap()
         } else if !resignFocusedField(in: app) {
             if app.navigationBars.firstMatch.exists {

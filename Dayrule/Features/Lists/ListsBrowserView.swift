@@ -135,6 +135,11 @@ struct ListsBrowserView: View {
     @ScaledMetric(relativeTo: .body) private var phoneTabIconSlot: CGFloat = Tokens.phoneTabIconSlot
     @Environment(\.dayruleTextSizeBump) private var textBump
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var bottomChromeTransition: AnyTransition {
+        reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)
+    }
 
     private struct EditTarget: Identifiable {
         var id: ID
@@ -559,13 +564,10 @@ struct ListsBrowserView: View {
                     }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                ListNoticeHost(model: model)
-            }
 
             if !keyboardVisible {
                 phoneTabBar(colors: colors)
-                    .transition(.move(edge: .bottom))
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom))
             }
         }
         .background(colors.bg)
@@ -589,6 +591,9 @@ struct ListsBrowserView: View {
                 // Same Fraunces inset as Inbox / Today / Scheduled so tab
                 // switches do not swap system large title ↔ custom chrome.
                 .dayrulePageTitle("Browse")
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    ListNoticeHost(model: model)
+                }
         case .inbox:
             listDetail(list: .inbox, colors: colors)
         case .today:
@@ -768,9 +773,6 @@ struct ListsBrowserView: View {
                 \.dayruleLeadingListRail,
                 !isCompact && columnVisibility != .detailOnly
             )
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                ListNoticeHost(model: model)
-            }
         }
         #if os(macOS)
         // Remount after wake — keeps selection/path state on this view.
@@ -1165,6 +1167,7 @@ struct ListsBrowserView: View {
                     .fill(selected ? colors.accent : .clear)
                     .frame(width: 3)
                     .padding(.trailing, 8)
+                    .accessibilityHidden(true)
                 Label {
                     Text(name.title)
                         .dayruleRowTitle()
@@ -1172,7 +1175,13 @@ struct ListsBrowserView: View {
                 } icon: {
                     Image(systemName: listImage(name))
                         .foregroundStyle(name.tint(colors))
+                        .accessibilityHidden(true)
                 }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(name.title)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("list.sidebar.\(name.rawValue)")
                 Spacer()
                 if let badge = badge(for: name) {
                     DayruleCountBadge(
@@ -1186,9 +1195,6 @@ struct ListsBrowserView: View {
             .onTapGesture {
                 chooseSidebarList(name)
             }
-            .accessibilityIdentifier("list.sidebar.\(name.rawValue)")
-            .accessibilityAddTraits(selected ? .isSelected : [])
-            .accessibilityAddTraits(.isButton)
             .tag(Optional(name))
             .listRowBackground(selected ? colors.selectedRow : Color.clear)
             .modifier(sidebarDropModifier(SidebarDrop.action(for: name, today: ctx.today)))
@@ -1796,31 +1802,32 @@ struct ListsBrowserView: View {
             await model.syncNow()
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            // Pin Add in the viewport (decision 64) so long Today/Inbox don’t
-            // bury the paper row. Selection bar still replaces it.
-            if selecting {
-                SelectionBarView(
-                    count: selectedIds.count,
-                    onCancel: exitSelecting,
-                    onWhen: {
-                        presentWhen(ids: Array(selectedIds))
-                        exitSelecting()
-                    },
-                    onDeadline: {
-                        presentDeadline(ids: Array(selectedIds))
-                        exitSelecting()
-                    },
-                    onMove: {
-                        presentMove(ids: Array(selectedIds))
-                        exitSelecting()
-                    },
-                    onComplete: completeSelection,
-                    onTrash: trashSelection
-                )
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            } else if listAllowsPinnedAdd(list) {
-                pinnedPaperAdd(list: list, colors: colors)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            // One owner: rows, notice, then Add or selection, then tabs.
+            ListBottomChrome(model: model) {
+                if selecting {
+                    SelectionBarView(
+                        count: selectedIds.count,
+                        onCancel: exitSelecting,
+                        onWhen: {
+                            presentWhen(ids: selectedIds.sorted())
+                            exitSelecting()
+                        },
+                        onDeadline: {
+                            presentDeadline(ids: selectedIds.sorted())
+                            exitSelecting()
+                        },
+                        onMove: {
+                            presentMove(ids: selectedIds.sorted())
+                            exitSelecting()
+                        },
+                        onComplete: completeSelection,
+                        onTrash: trashSelection
+                    )
+                    .transition(bottomChromeTransition)
+                } else if listAllowsPinnedAdd(list) {
+                    pinnedPaperAdd(list: list, colors: colors)
+                        .transition(bottomChromeTransition)
+                }
             }
         }
         .dayruleAnimation(Motion.standard, value: selecting)
@@ -2147,29 +2154,52 @@ struct ListsBrowserView: View {
     /// Local vault works offline; sync needs a Bearer session (password sign-in).
     @ViewBuilder
     private func syncSignInBanner(colors: DayruleColors) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("On this device only")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(colors.text)
-                .lineLimit(2)
-                .minimumScaleFactor(0.85)
-            Text("Changes stay here until you sign in with your password. \(model.biometryLabel) unlocks your lists but does not connect to the server.")
-                .font(.footnote)
-                .foregroundStyle(colors.textSecondary)
-                // Mac NavigationSplitView measures this inset at a near-zero
-                // width. Vertical fixedSize then grows the banner to ~1400pt
-                // and the split sticks taller than the window.
-                #if !os(macOS)
-                .fixedSize(horizontal: false, vertical: true)
-                #endif
-            Button("Sign in to sync") {
-                model.showSignInGate()
+        VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+                    localOnlyStatus(colors: colors)
+                    signInToSyncButton
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: Tokens.Space.m) {
+                    localOnlyStatus(colors: colors)
+                    Spacer(minLength: Tokens.Space.s)
+                    signInToSyncButton
+                }
             }
-            .buttonStyle(.dayruleLink)
-            .fontWeight(.semibold)
-            .accessibilityIdentifier("list.signInToSync")
+            DisclosureGroup("Why lists stay here") {
+                Text("Changes stay here until you sign in with your password. \(model.biometryLabel) unlocks your lists but does not connect to the server.")
+                    .font(.footnote)
+                    .foregroundStyle(colors.textSecondary)
+                    // Mac NavigationSplitView measures this inset at a near-zero
+                    // width. Vertical fixedSize then grows the banner to ~1400pt
+                    // and the split sticks taller than the window.
+                    #if !os(macOS)
+                    .fixedSize(horizontal: false, vertical: true)
+                    #endif
+            }
+            .font(.footnote)
+            .foregroundStyle(colors.textSecondary)
+            .accessibilityIdentifier("list.localOnlyWhy")
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func localOnlyStatus(colors: DayruleColors) -> some View {
+        Text("On this device only")
+            .font(.body)
+            .fontWeight(.semibold)
+            .foregroundStyle(colors.text)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("list.localOnlyStatus")
+    }
+
+    private var signInToSyncButton: some View {
+        Button("Sign in to sync") {
+            model.showSignInGate()
+        }
+        .buttonStyle(.dayruleLink)
+        .accessibilityIdentifier("list.signInToSync")
     }
 
     @ViewBuilder
@@ -3469,15 +3499,6 @@ struct ListsBrowserView: View {
             backlogGroups = nil
             backlogPeerGroups = nil
         }
-    }
-}
-
-/// Notice bar isolated so posting a notice does not rebuild the list shell.
-private struct ListNoticeHost: View {
-    var model: AppModel
-
-    var body: some View {
-        NoticeBar(center: model.notices)
     }
 }
 
