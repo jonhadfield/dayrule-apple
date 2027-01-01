@@ -1,15 +1,28 @@
 name: CI
 
-# Cost: macOS minutes dominate. Run only on PRs (not again on main merge),
-# skip docs/version-only diffs, honour ci-skip, and use one macos-15 job
-# (shared setup → Mac build → iOS unit tests). See PLAN decision 65.
+# Cost: macOS minutes dominate. Skip docs/version-only diffs, honour ci-skip,
+# and use one macos-15 job (shared setup → Mac build → iOS unit tests).
 # Wall clock: unit tests use the DayruleCI scheme so UITests are not compiled.
 # Keep simulator boot serial with xcodebuild: overlapping them starved the
 # 7 GB runner and blew the 4m Mac build cap.
+# Cache: PR runs cannot restore another PR's DerivedData. A main push writes
+# the default-branch cache that later PRs restore. Key by Package.resolved
+# only so per-commit blobs do not fill the 10 GB cache cap.
 on:
   pull_request:
     paths-ignore:
       # Workflow is skipped only when *every* changed file matches these.
+      - "docs/**"
+      - "claudedocs/**"
+      - ".agents/**"
+      - "**/*.md"
+      - "**/*.png"
+      - "skills-lock.json"
+      - "project.yml"
+      - "Dayrule.xcodeproj/**"
+  push:
+    branches: [main]
+    paths-ignore:
       - "docs/**"
       - "claudedocs/**"
       - ".agents/**"
@@ -39,6 +52,7 @@ jobs:
     # Label escape hatch for WIP PRs that touch code but should not bill yet.
     if: >-
       github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'push' ||
       !contains(github.event.pull_request.labels.*.name, 'ci-skip')
     runs-on: macos-15
     # Healthy serial run ~5–8m. Worst-case budget: checkout (3) + capped setup
@@ -80,12 +94,13 @@ jobs:
           done < docs/shared/SHARED.lock
 
       - name: Restore DerivedData
+        id: restore-derived-data
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: |
             .derivedData
             ~/Library/Caches/org.swift.swiftpm
-          key: ci-dd-xcode16.4-${{ hashFiles('Dayrule.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
+          key: ci-dd-xcode16.4-${{ hashFiles('Dayrule.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
           restore-keys: |
             ci-dd-xcode16.4-${{ hashFiles('Dayrule.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
 
@@ -153,10 +168,10 @@ jobs:
             CODE_SIGNING_ALLOWED=NO
 
       - name: Save DerivedData
-        if: success()
+        if: success() && steps.restore-derived-data.outputs.cache-hit != 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: |
             .derivedData
             ~/Library/Caches/org.swift.swiftpm
-          key: ci-dd-xcode16.4-${{ hashFiles('Dayrule.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
+          key: ci-dd-xcode16.4-${{ hashFiles('Dayrule.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
